@@ -16,7 +16,7 @@ const STUDENT = `
   <li><h4>Bli med i gruppa <span class="tag">De andre</span></h4>
     <p>Skriv gruppekoden (seks bokstaver og tall) under <strong>Bli med i gruppa</strong> og trykk <span class="k">Bli med</span>. Da er du med i landsbyen.</p></li>
   <li><h4>Skriv inn innbyggeren din <span class="tag">Alle</span></h4>
-    <p>Trykk fanen <span class="k">Min innbygger</span>, velg landsbyen din, skriv navn, alder og jobb, velg pronomen (he, she eller it), skriv om utseende og personlighet, og velg en av de 60 figurene. Trykk <span class="k">Send til læreren</span>. Du kan bare lage <strong>én</strong> innbygger. Etterpå kan du endre den til læreren har godkjent den.</p></li>
+    <p>Trykk fanen <span class="k">Min innbygger</span>, velg landsbyen din, skriv navn, alder og jobb, og velg pronomen (he, she eller it). Trykk på ord som passer: tre egenskaper, det innbyggeren elsker og det den er redd for. Velg et kjæledyr og en av de 60 figurene, og skriv gjerne noe innbyggeren ofte sier. Trykk <span class="k">Send til læreren</span>. Du kan bare lage <strong>én</strong> innbygger, men du kan <strong>endre den når som helst</strong>: ordene, kjæledyret og figuren gjelder med en gang, og ny tekst venter på læreren.</p></li>
   <li><h4>Se om læreren har godkjent</h4>
     <p>Under <strong>Mine innsendinger</strong> ser du <em>Venter på læreren</em>, <em>Godkjent</em> eller <em>Ikke godkjent</em>. Du kan trykke <span class="k">Rediger</span> så lenge den venter. Når den er godkjent, er den med i spillet. Bilder kan du legge til på landsbyen og innbyggeren når som helst.</p></li>
   <li><h4>Teksten din blir lagret</h4>
@@ -26,6 +26,8 @@ const STUDENT = `
 <h3>Når spillet er i gang</h3>
 <p>Når du trykker <span class="k">Play</span>, starter du inne i landsbyen din og kan møte de andre fra landsbyen. Gå ut nederst for å komme til kartet. Bruk piltastene eller WASD, eller trykk der du vil gå. Du kan svømme over havet og klatre over fjell, men sakte. Trykk <span class="k">F</span> eller knappen nede i hjørnet for fullskjerm.</p>
 <ul class="help-list">
+  <li><strong>Minispill:</strong> Rundt på kartet finner du 🎣 fiskeplasser, 🗿 runesteiner, 🃏 minnetempler, 🟢 slimsumper og ⭐ stjernesirkler. Gå bort til en og trykk <span class="k">E</span>. Du får XP og kan komme på lista over de beste i klassen. Fiskene du fanger, havner i fiskeboka.</li>
+  <li><strong>Me:</strong> Trykk <span class="k">Me</span> øverst for å se kortet ditt: innbyggeren, kjæledyret, rangen, rekordene i minispillene og fiskeboka. Kjæledyret ditt følger deg rundt på kartet.</li>
   <li><strong>Problemer:</strong> Hver innbygger har et problem. Du må finne en ting ute på kartet, eller snakke med en innbygger i en annen landsby. Trykk <span class="k">Problems</span> for å se hva du skal gjøre. Du får 75 XP for hvert løste problem.</li>
   <li><strong>Landsråd:</strong> Når alle i landsbyen er samlet inne i landsbyen, dukker det opp en knapp for å starte landsråd. Dere velger én rådsleder. Lederen foreslår hvordan landsbyen styres, venner, fiender og å ta land. Alle i landsbyen stemmer i 40 minutter, og forslaget vedtas når tre fjerdedeler sier ja.</li>
   <li><strong>Land:</strong> Alle landsbyer har et eget område ingen kan ta. Én gang i døgnet kan rådet foreslå å ta fritt land som grenser til deres. Har en annen landsby tatt land dere vil ha, kan dere be om det. Den landsbyen kan gi landet bort eller si nei, og da møtes landsbyene i en <strong>kulturkamp</strong>: alle svarer på gloser og regnestykker i 24 timer, og landsbyen med best snitt vinner. Giften i landet følger med. Flytter en landsby, får den bare standardområdet tilbake.</li>
@@ -69,6 +71,7 @@ const TEACHER = `
 
 <h3>Det du styrer i admin</h3>
 <ul class="help-list">
+  <li><strong>Endringer som venter:</strong> elevene kan endre innbyggeren sin når som helst. Ordene de trykker på, kjæledyret og figuren gjelder med en gang (det er ikke fritekst). Ny tekst i en godkjent innbygger venter på deg: Villagers viser hvor mange som venter, og i innbyggeren ser du «Changes waiting for you» med gammel og ny tekst side om side. Den gamle teksten står i spillet til du godkjenner.</li>
   <li><strong>Villages og Villagers:</strong> godkjenn, avvis, rediger, slett, tildel eier og se pictures.</li>
   <li><strong>Councils:</strong> se hva landsrådene har bestemt, og tøm et råd så elevene kan skrive det på nytt.</li>
   <li><strong>The poison:</strong> start, pause, steg nå, fart, skoletid (08:00 til 15:30 på skoledager) og hvor mange prosent av kartet som gir seier til de onde. <em>Reset</em> fjerner all gift. <em>Reset the land</em> setter alle landsbyer tilbake til bare hjemmeområdet og lukker åpne landkrav. Giften starter pauset.</li>
@@ -81,6 +84,7 @@ const TEACHER = `
 <ul class="help-list">
   <li><strong>Landsråd:</strong> alle i landsbyen må stå inne i landsbyen samtidig, og én starter rådet. Rådet er åpent i 40 minutter. Rådslederen foreslår endringer (styreform, gud, lover, venner, fiender, ny leder, å ta land). Alle stemmer, og det vedtas med tre fjerdedeler. Venner og fiender får beskjed. Fiender kan ikke besøke hverandre.</li>
   <li><strong>Land:</strong> hver landsby har et hjemmeområde ingen kan ta. Én gang i døgnet kan rådet ta fritt land som grenser til deres (5 ruter, eller 7 med mye skjold). Land en annen landsby har tatt, kan det spørres om. Lederen i den landsbyen svarer innen 24 timer. Ja flytter landet. Nei, eller ikke noe svar, gir kulturkamp i 24 timer der minst halvparten fra hver landsby må delta, og best snitt per spiller vinner. Uavgjort går til forsvareren. Giften følger med landet. Flytter en landsby på kartet, mister den landet den har tatt. De onde landsbyene kan ikke ta land, bare spre gift.</li>
+  <li><strong>Minispill:</strong> fem minispill på kartet (fisking, runer, minnespill, slimsump og stjerneløp). De gir XP, høyst 100 XP om dagen per spill, og elevene må vente noen sekunder mellom hver omgang. Lista over de beste viser bare innbyggernes navn.</li>
   <li><strong>XP og rang:</strong> 20 steg, bratt fra start. XP fås fra gloseduellene (30 per seier) og fra løste problemer (75). Tallene ligger i koden og er enkle å endre.</li>
   <li><strong>Klanleksikon:</strong> ${SITE.original ? 'biografier om innbyggerne, korte tekster om landsbyene og verdenshistorien skrives av Claude og oppdateres hver mandag cirka 08:10 av en planlagt oppgave, så lenge Claude-appen er åpen. Elevene kan lese det på norsk.</li>' : 'biografier om innbyggerne, korte tekster om landsbyene og verdenshistorien skrives av Claude. Det er valgfritt og settes opp med Claude Code (se KLANLEKSIKON.md i mappen). Elevene kan lese det på norsk.</li>'}
 </ul>

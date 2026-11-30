@@ -49,7 +49,8 @@ create table if not exists public.characters (
   submitted_by text,
   source_lang text not null default 'en' check (source_lang in ('en', 'no')),
   charter_original jsonb,
-  sprite smallint
+  sprite smallint,
+  pending jsonb
 );
 create index if not exists characters_tribe_id_idx on public.characters (tribe_id);
 create index if not exists characters_submitted_by_idx on public.characters (submitted_by);
@@ -299,6 +300,20 @@ create table if not exists public.chat_messages (
 );
 create index if not exists chat_messages_to_idx on public.chat_messages (to_user, seen);
 create index if not exists chat_messages_pair_idx on public.chat_messages (from_user, to_user, created_at desc);
+
+-- ---- the minigames on the map ----
+
+create table if not exists public.minigame_scores (
+  user_id text not null,
+  game text not null,
+  best integer not null default 0,
+  plays integer not null default 0,
+  xp_day date,
+  xp_today integer not null default 0,
+  last_at timestamptz,
+  primary key (user_id, game)
+);
+create index if not exists minigame_scores_game_idx on public.minigame_scores (game, best desc);
 
 -- ---- the Clan Lexicon ----
 

@@ -219,6 +219,11 @@ export function createVillageScene(Phaser, ctx) {
           .text(x, y - T - 6, villager.name, { fontFamily: 'Georgia, serif', fontSize: '14px', color: '#f2e9da', stroke: '#1b1712', strokeThickness: 4 })
           .setOrigin(0.5, 1)
           .setDepth(8);
+        const npcPet = ctx.petOf(villager);
+        if (npcPet) {
+          const pet = this.add.text(x + 26, y + 2, npcPet, { fontSize: '24px' }).setOrigin(0.5, 1).setDepth(5 + y / 1000);
+          this.tweens.add({ targets: pet, y: y - 3, angle: { from: -6, to: 6 }, duration: 500 + rand() * 300, yoyo: true, repeat: -1 });
+        }
         this.blocks.push({ x: x - 12, y: y - 10, w: 24, h: 10 });
         this.interactives.push({
           kind: 'villager',
@@ -272,6 +277,7 @@ export function createVillageScene(Phaser, ctx) {
       this.shadow = this.add.ellipse(px, py, 28, 10, 0x000000, 0.35).setDepth(5);
       this.player = this.add.sprite(px, py, ctx.look.texture, ctx.look.frame).setOrigin(0.5, 1).setScale(SCALE).setDepth(6);
       this.lookKey = ctx.look.key;
+      this.pet = this.add.text(px - 30, py, ctx.petOf(ctx.look.villager), { fontSize: '28px' }).setOrigin(0.5, 1).setDepth(6);
       this.arrowHint = this.add.text(px, py - T - 8, '▼', { fontFamily: 'Georgia, serif', fontSize: '16px', color: '#c98f3e', stroke: '#1b1712', strokeThickness: 4 }).setOrigin(0.5, 1).setDepth(9);
 
       this.cameras.main.setBounds(0, 0, W, H);
@@ -650,6 +656,7 @@ export function createVillageScene(Phaser, ctx) {
       if (ctx.look.key !== this.lookKey) {
         this.player.setTexture(ctx.look.texture, ctx.look.frame);
         this.lookKey = ctx.look.key;
+        this.pet?.setText(ctx.petOf(ctx.look.villager));
       }
       const dt = Math.min(delta, 50) / 1000;
       const p = this.player;
@@ -693,6 +700,13 @@ export function createVillageScene(Phaser, ctx) {
       }
       this.shadow.setPosition(p.x, p.y);
       this.arrowHint.setPosition(p.x, p.y - T - 8 + Math.sin(time / 250) * 2);
+      if (this.pet) {
+        const behind = p.flipX ? 32 : -32;
+        this.pet.x += (p.x + behind - this.pet.x) * 0.1;
+        this.pet.y += (p.y + 2 - this.pet.y) * 0.1;
+        this.pet.setDepth(5 + this.pet.y / 1000);
+        this.pet.setAngle(Math.sin(time / 120) * (Math.abs(p.x + behind - this.pet.x) > 4 ? 10 : 2));
+      }
 
       // Leave by walking off the bottom edge.
       if (!this.locked && p.y >= this.worldH - 6) {

@@ -143,9 +143,9 @@ const SHADOW = [
   },
 ];
 
-// Six conversations a villager can have: a question and an answer each.
+// Three conversations a villager can have (older villagers may have six; they are kept): a question and an answer each.
 // (Letters, not numbers, because answer keys may only contain letters and _.)
-const TALKS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((letter, i) => [
+const TALKS = ['a', 'b', 'c'].flatMap((letter, i) => [
   { key: `talk_${letter}_q`, label: `Question ${i + 1}: what the player asks`, labelNo: `Spørsmål ${i + 1}: det spilleren spør om`, type: 'text' },
   { key: `talk_${letter}_a`, label: `Answer ${i + 1}: what your villager says`, labelNo: `Svar ${i + 1}: det innbyggeren sier`, type: 'area' },
 ]);
@@ -153,8 +153,8 @@ const TALKS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((letter, i) => [
 const VILLAGER = [
   {
     num: 'I',
-    title: 'About Your Villager',
-    titleNo: 'Om innbyggeren din',
+    title: 'Who Is Your Villager?',
+    titleNo: 'Hvem er innbyggeren din?',
     prompts: [],
     promptsNo: [],
     fields: [
@@ -167,46 +167,42 @@ const VILLAGER = [
   },
   {
     num: 'II',
-    title: 'Appearance',
-    titleNo: 'Utseende',
-    prompts: [
-      'Height, hair, eyes: what do people notice first?',
-      'What do they usually wear?',
-      'Do they carry something special, or have a scar or a special way of walking?',
+    title: 'Personality',
+    titleNo: 'Personlighet',
+    lede: 'Tap the words that fit. You can change them at any time.',
+    ledeNo: 'Trykk på ordene som passer. Du kan endre dem når som helst.',
+    prompts: [],
+    promptsNo: [],
+    fields: [
+      { key: 'traits', label: 'Three words that describe your villager', labelNo: 'Tre ord som passer på innbyggeren', type: 'chips', list: 'traits', max: 3 },
+      { key: 'likes', label: 'What does your villager love?', labelNo: 'Hva elsker innbyggeren?', type: 'chips', list: 'likes', max: 3 },
+      { key: 'fear', label: 'What is your villager afraid of?', labelNo: 'Hva er innbyggeren redd for?', type: 'chips', list: 'fears', max: 1 },
+      { key: 'personality', label: 'Tell more (optional)', labelNo: 'Fortell mer (valgfritt)', type: 'area' },
     ],
-    promptsNo: [
-      'Høyde, hår, øyne: hva legger folk merke til først?',
-      'Hva går de vanligvis i?',
-      'Bærer de på noe spesielt, eller har de et arr eller en spesiell gange?',
-    ],
-    fields: [{ key: 'appearance', type: 'area' }],
   },
   {
     num: 'III',
-    title: 'Personality',
-    titleNo: 'Personlighet',
-    prompts: ['Three words that describe them.', 'What do they like? What are they afraid of?'],
-    promptsNo: ['Tre ord som beskriver dem.', 'Hva liker de? Hva er de redde for?'],
+    title: 'Looks and Pet',
+    titleNo: 'Utseende og kjæledyr',
+    prompts: ['Height, hair, eyes: what do people notice first? What do they wear?'],
+    promptsNo: ['Høyde, hår, øyne: hva legger folk merke til først? Hva går de i?'],
     fields: [
-      { key: 'personality', type: 'area' },
-      { key: 'interests', label: 'What do they like to do?', labelNo: 'Hva liker de å gjøre?', type: 'text' },
+      { key: 'appearance', label: 'What does your villager look like? (optional)', labelNo: 'Hvordan ser innbyggeren ut? (valgfritt)', type: 'area' },
+      { key: 'pet', label: 'A pet that follows your villager around', labelNo: 'Et kjæledyr som følger innbyggeren', type: 'chips', list: 'pets', max: 1 },
     ],
   },
   {
     num: 'IV',
     title: 'What They Say',
     titleNo: 'Hva de sier',
-    lede: 'Players talk to your villager by choosing a question. Write up to six questions and the answers your villager gives. Only text.',
-    ledeNo: 'Spillere snakker med innbyggeren din ved å velge et spørsmål. Skriv opptil seks spørsmål og svarene innbyggeren gir. Bare tekst.',
-    prompts: [
-      'What would a visitor like to ask? Rumours, the weather, the village, the villager’s secret…',
-      'Answer the way your villager would: with their own words and mood.',
+    lede: 'Other players talk to your villager by choosing a question. Write up to three, and the answers. Only in English or Norwegian, and only text.',
+    ledeNo: 'Andre spillere snakker med innbyggeren ved å velge et spørsmål. Skriv opptil tre, og svarene. Bare tekst.',
+    prompts: ['Answer the way your villager would: with their own words and mood.'],
+    promptsNo: ['Svar slik innbyggeren din ville gjort: med egne ord og humør.'],
+    fields: [
+      { key: 'catchphrase', label: 'Something your villager often says', labelNo: 'Noe innbyggeren ofte sier', type: 'text' },
+      ...TALKS.slice(0, 6),
     ],
-    promptsNo: [
-      'Hva vil en besøkende spørre om? Rykter, været, landsbyen, innbyggerens hemmelighet …',
-      'Svar slik innbyggeren din ville gjort: med egne ord og humør.',
-    ],
-    fields: TALKS,
   },
   {
     num: 'V',

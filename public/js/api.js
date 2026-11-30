@@ -33,6 +33,25 @@ export async function nameLogin(name) {
   return res.json();
 }
 
+// The minigames on the map: a played game (gives XP), and the top list of a game.
+export async function minigameScore(game, score) {
+  const res = await fetch('/api/minigame', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ game, score }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not save the score.');
+  return data;
+}
+
+export async function minigameInfo(game = '') {
+  const res = await fetch(`/api/minigame?game=${encodeURIComponent(game)}`, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error('Could not load the scores.');
+  return res.json();
+}
+
 // Login with a student code from the teacher's class list.
 export async function codeLogin(code) {
   const res = await fetch('/api/auth/code-login', {

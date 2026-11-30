@@ -60,6 +60,10 @@ const TEXT = {
     needVillage: 'Please choose your village.',
     sending: 'Sending…',
     sent: 'Sent! Your teacher will look at it.',
+    savedPending: 'Saved! The words you picked count at once. The changed text waits for your teacher.',
+    approvedEditNote: 'Your villager is in the game. You can change it at any time: the words you tap, the pet and the figure count at once, and changed text waits for your teacher.',
+    pendingNote: 'Some of your text is waiting for your teacher.',
+    chipsMax: (n) => (n === 1 ? 'Pick one.' : `Pick up to ${n}.`),
     translationDown: 'The translation does not work right now. Try again in a minute.',
     loggedOutMessage: 'You are logged out. Log in again - your text is saved.',
     englishVersion: 'English version',
@@ -144,6 +148,10 @@ const TEXT = {
     needVillage: 'Velg landsbyen din.',
     sending: 'Sender…',
     sent: 'Sendt! Læreren ser på det. Den engelske versjonen finner du under «Mine innsendinger».',
+    savedPending: 'Lagret! Ordene du valgte gjelder med en gang. Teksten du endret venter på læreren.',
+    approvedEditNote: 'Innbyggeren din er med i spillet. Du kan endre den når som helst: ordene du trykker på, kjæledyret og figuren gjelder med en gang, og endret tekst venter på læreren.',
+    pendingNote: 'Noe av teksten din venter på læreren.',
+    chipsMax: (n) => (n === 1 ? 'Velg ett.' : `Velg opptil ${n}.`),
     translationDown: 'Oversettelsen virker ikke akkurat nå. Prøv igjen om litt.',
     loggedOutMessage: 'Du er logget ut. Logg inn igjen, så er teksten din fortsatt lagret.',
     englishVersion: 'Engelsk versjon (maskinoversatt, du kan ikke endre den)',
@@ -216,6 +224,7 @@ const SERVER_MESSAGES_NO = {
 
 let root;
 let data;
+let villagerOptions = null; // the lists of words to tap (public/data/villager-options.json)
 let tab = 'village';
 let lang = 'en';
 const editing = { village: null, villager: null };
@@ -506,6 +515,7 @@ function formFromSubmission(kind, sub) {
       enemies: sub.enemies || [],
     };
   }
+  if (sub.pending) Object.assign(charter, (inNorwegian ? sub.pending.original : sub.pending.charter) || sub.pending.charter || {});
   return { type: 'villager', lang: formLang, charter, tribe_id: sub.tribe_id || '', sprite: Number.isInteger(sub.sprite) ? sub.sprite : null };
 }
 
@@ -527,7 +537,7 @@ function startNew(kind) {
 
 function pickInitialForms() {
   const pendingVillage = data.mine.villages.find((v) => v.status === 'pending');
-  const pendingVillager = data.mine.villagers.find((v) => v.status === 'pending');
+  const pendingVillager = data.mine.villagers.find((v) => v.status === 'pending') || data.mine.villagers.find((v) => v.status === 'approved');
   pendingVillage ? startEditing('village', pendingVillage) : startNew('village');
   pendingVillager ? startEditing('villager', pendingVillager) : startNew('villager');
   // The first form shown decides the language when it already has text.
@@ -588,7 +598,7 @@ function renderSubmissionList() {
       <li>
         <span><strong>${escapeHtml(sub.name)}</strong> <span class="muted">· ${label}</span></span>
         <span class="status-badge status-${escapeHtml(sub.status)}">${t.status[sub.status] || escapeHtml(sub.status)}</span>
-        ${sub.status === 'pending' && data.open ? `<button class="small-btn" data-edit-kind="${kind}" data-edit-id="${escapeHtml(sub.id)}">${t.edit}</button>` : ''}
+        ${(sub.status === 'pending' && data.open) || (kind === 'villager' && sub.status === 'approved') ? `<button class="small-btn" data-edit-kind="${kind}" data-edit-id="${escapeHtml(sub.id)}">${t.edit}</button>` : ''}
         ${sub.source_lang === 'no' ? renderEnglishVersion(type, sub) : ''}
       </li>`
     )
@@ -603,6 +613,14 @@ function renderField(field, value) {
       lang === 'no'
         ? `<span class="field-label">${escapeHtml(field.labelNo || field.label)}${star}</span>`
         : `<span class="field-label">${escapeHtml(field.label)}${star} <span class="no-help">${escapeHtml(field.labelNo || '')}</span></span>`;
+  }
+  if (field.type === 'chips') {
+    const list = (villagerOptions && villagerOptions[field.list]) || [];
+    const chosen = String(value || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const chips = list
+      .map((o) => `<label class="chip ${chosen.includes(o.v) ? 'on' : ''}"><input type="checkbox" name="chip-${field.key}" value="${escapeHtml(o.v)}" ${chosen.includes(o.v) ? 'checked' : ''}><span>${o.emoji ? `${o.emoji} ` : ''}${escapeHtml(o.v)}</span>${o.no && o.no !== o.v ? `<small>${escapeHtml(o.no)}</small>` : ''}</label>`)
+      .join('');
+    return `<div class="charter-field">${label}<p class="muted chips-hint">${L().chipsMax(field.max || 3)}</p><div class="chip-row" data-chips="${field.key}" data-max="${field.max || 3}">${chips}</div></div>`;
   }
   if (field.type === 'choice') {
     const chosen = value || field.default;
@@ -702,7 +720,10 @@ function renderForm() {
     const options = data.villages
       .map((v) => `<option value="${escapeHtml(v.id)}" ${v.id === f.tribe_id ? 'selected' : ''}>${escapeHtml(v.name)}${v.status === 'pending' ? t.waiting : ''}</option>`)
       .join('');
+    const live = editing.villager && data.mine.villagers.find((v) => v.id === editing.villager.id);
+    const approvedNote = live && live.status === 'approved' ? `<p class="note-box">${t.approvedEditNote}${live.pending ? ` <strong>${t.pendingNote}</strong>` : ''}</p>` : '';
     top = `
+      ${approvedNote}
       <p class="muted">${t.everyoneWrites}</p>
       <label class="charter-field">
         <span class="field-label">${t.yourVillage}</span>
@@ -741,7 +762,7 @@ function wireForm(kind) {
 
   formEl.addEventListener('input', (e) => {
     const t = e.target;
-    if (t.name === 'charter-type' || (t.name && t.name.startsWith('rel-'))) return;
+    if (t.name === 'charter-type' || (t.name && (t.name.startsWith('rel-') || t.name.startsWith('chip-')))) return;
     if (t.name === 'tribe_id') form[kind].tribe_id = t.value;
     else if (t.name) form[kind].charter[t.name] = t.value;
     saveDraft(kind);
@@ -780,6 +801,19 @@ function wireForm(kind) {
       }
     });
   }
+  formEl.querySelectorAll('[data-chips]').forEach((row) =>
+    row.addEventListener('change', (e) => {
+      const box = e.target;
+      if (!(box instanceof HTMLInputElement)) return;
+      const max = Number(row.dataset.max) || 3;
+      const boxes = [...row.querySelectorAll('input')];
+      if (box.checked && max === 1) boxes.forEach((b) => b !== box && (b.checked = false));
+      if (boxes.filter((b) => b.checked).length > max) box.checked = false;
+      boxes.forEach((b) => b.closest('.chip').classList.toggle('on', b.checked));
+      form[kind].charter[row.dataset.chips] = boxes.filter((b) => b.checked).map((b) => b.value).join(', ');
+      saveDraft(kind);
+    })
+  );
   formEl.querySelector('#send-btn').addEventListener('click', () => send(kind));
   formEl.querySelector('#join-btn')?.addEventListener('click', joinGroup);
   formEl.querySelector('#pic-add-btn')?.addEventListener('click', addPicture);
@@ -1098,7 +1132,7 @@ async function send(kind) {
       payload.tribe_id = f.tribe_id;
       payload.sprite = f.sprite ?? null;
     }
-    const { id } = await sendSubmission(payload);
+    const { id, pending } = await sendSubmission(payload);
 
     // Only after the server has confirmed the submission is the unsent copy
     // thrown away, in the browser and on the server.
@@ -1109,7 +1143,7 @@ async function send(kind) {
     const saved = list.find((s) => s.id === id);
     if (saved) startEditing(kind, saved);
     renderPage();
-    root.querySelector('#send-status').textContent = lang === 'no' ? TEXT.no.sent : TEXT.en.sent;
+    root.querySelector('#send-status').textContent = pending ? L().savedPending : lang === 'no' ? TEXT.no.sent : TEXT.en.sent;
   } catch (err) {
     btn.disabled = false;
     statusEl.textContent = errorText(err);
@@ -1183,6 +1217,7 @@ export async function renderContribute(container) {
   try {
     await ensureFigures();
     data = await loadSubmissions();
+    villagerOptions = await fetch('/data/villager-options.json').then((r) => r.json()).catch(() => null);
   } catch (err) {
     root.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
     return;

@@ -5,6 +5,7 @@ const worldLib = require('./_lib/world');
 const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
 const { loadOwners } = require('./_lib/students');
 const { newCode, hashCode, showCode } = require('./_lib/codes');
+const villagerRules = require('./_lib/villager');
 
 const BUCKET = 'media';
 const STATUSES = ['pending', 'approved', 'rejected', 'archived'];
@@ -427,6 +428,25 @@ async function worldReset(supabase) {
   return json(200, { ok: true });
 }
 
+// ---- changes to approved villagers ----
+
+// The text a student changed in an approved villager goes into the game.
+async function pendingApprove(supabase, { id }) {
+  const { data: row, error } = await supabase.from('characters').select('id, name, charter, charter_original, pending').eq('id', String(id || '')).maybeSingle();
+  if (error) return json(500, { error: error.message });
+  if (!row || !row.pending) return json(404, { error: 'Nothing is waiting for this villager.' });
+  const { error: upErr } = await supabase.from('characters').update(villagerRules.approvePending(row)).eq('id', row.id);
+  if (upErr) return json(500, { error: upErr.message });
+  return json(200, { ok: true });
+}
+
+// The changed text is thrown away; the approved text stays.
+async function pendingReject(supabase, { id }) {
+  const { error } = await supabase.from('characters').update({ pending: null }).eq('id', String(id || ''));
+  if (error) return json(500, { error: error.message });
+  return json(200, { ok: true });
+}
+
 // ---- class list: student codes ----
 
 const MAX_CLASS = 60;
@@ -502,6 +522,8 @@ const ACTIONS = {
   'world-reset': worldReset,
   'land-reset': landReset,
   'codes-create': codesCreate,
+  'pending-approve': pendingApprove,
+  'pending-reject': pendingReject,
   'codes-reset': codesReset,
   'codes-disable': codesDisable,
   delete: deleteRow,

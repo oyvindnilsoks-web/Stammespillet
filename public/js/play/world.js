@@ -1,6 +1,7 @@
 import { buildMask, connectVillages, terrainAt, MASK_COLS, MASK_ROWS } from './mask.js';
 import { shieldOf, isEnemy, villagersOf, PLAYER_FRAME, allQuests, mulberry32, hashString } from './data.js';
 import { mediaUrl } from '../content.js';
+import { GAMES, placeMinigames, nearestGame, startStarRun, tickStarRun } from './minigames.js';
 
 // The world map: the painted map is the ground, a small figure walks on it,
 // and every village the students placed on the map has a sign. Walking into a
@@ -62,6 +63,7 @@ export function createWorldScene(Phaser, ctx) {
 
       this.initPoison(W, H);
       this.initQuestItems();
+      this.gameSpots = placeMinigames(this, ctx);
       this.startPeople();
 
       // The shield of a village, when the teacher has added one, above its sign.
@@ -113,6 +115,7 @@ export function createWorldScene(Phaser, ctx) {
       this.shadow = this.add.ellipse(sx, sy, 28, 10, 0x000000, 0.35).setDepth(5);
       this.player = this.add.sprite(sx, sy, ctx.look.texture, ctx.look.frame).setOrigin(0.5, 1).setScale(3).setDepth(6);
       this.lookKey = ctx.look.key;
+      this.pet = this.add.text(sx - 30, sy, ctx.petOf(ctx.look.villager), { fontSize: '30px' }).setOrigin(0.5, 1).setDepth(5.95);
       // Rings on the water around the swimming figure.
       this.rings = [0, 1].map(() => this.add.ellipse(sx, sy, 40, 40, 0xdff2f5, 0).setStrokeStyle(3, 0xe8f6f8).setDepth(5.5).setVisible(false));
       this.wasSwimming = false;
@@ -146,7 +149,11 @@ export function createWorldScene(Phaser, ctx) {
         }
       });
       this.onTaskKey = (e) => {
-        if ((e.key === 'e' || e.key === 'E') && !e.repeat && !ctx.ui.isOpen()) this.startTask();
+        if ((e.key === 'e' || e.key === 'E') && !e.repeat && !ctx.ui.isOpen()) {
+          const game = !this.starRun && nearestGame(this, this.gameSpots || []);
+          if (game) this.playGame(game);
+          else this.startTask();
+        }
         if ((e.key === 'b' || e.key === 'B') && !e.repeat && !ctx.ui.isOpen()) this.challenge(this.nearestOther());
         if ((e.key === 't' || e.key === 'T') && !e.repeat && !ctx.ui.isOpen()) this.talk(this.nearestOther());
       };
@@ -461,6 +468,17 @@ export function createWorldScene(Phaser, ctx) {
       ctx.challengePlayer?.(other.pid);
     }
 
+    // Starts the minigame of a place: the star run on the map, the others in a window.
+    playGame(spot) {
+      if (ctx.ui.isOpen() || this.starRun) return;
+      this.target = null;
+      if (spot.game === 'starrun') {
+        startStarRun(this, spot, (n, total) => ctx.starRunDone(n, total, () => this.playGame(spot)));
+        return;
+      }
+      ctx.playMinigame(spot.game);
+    }
+
     // Open the tasks for the spot where the figure stands.
     startTask() {
       if (this.poisonAt(this.player.x, this.player.y) < 100) return;
@@ -528,6 +546,7 @@ export function createWorldScene(Phaser, ctx) {
       if (ctx.look.key !== this.lookKey) {
         this.player.setTexture(ctx.look.texture, ctx.look.frame);
         this.lookKey = ctx.look.key;
+        this.pet?.setText(ctx.petOf(ctx.look.villager));
       }
       const dt = Math.min(delta, 50) / 1000;
       const p = this.player;
@@ -578,9 +597,21 @@ export function createWorldScene(Phaser, ctx) {
         o.sprite.y += ((o.ty ?? o.sprite.y) - o.sprite.y) * 0.12;
         o.label.setPosition(o.sprite.x, o.sprite.y - 56);
       }
+      // The pet trots after the figure, a little behind it.
+      if (this.pet) {
+        const behind = p.flipX ? 34 : -34;
+        this.pet.x += (p.x + behind - this.pet.x) * 0.08;
+        this.pet.y += (p.y + 4 - this.pet.y) * 0.08;
+        this.pet.setAngle(Math.sin(time / 120) * (Math.abs(p.x + behind - this.pet.x) > 4 ? 10 : 2));
+        this.pet.setVisible(this.terrain(this.pet.x, this.pet.y) !== 'sea' || this.terrain(p.x, p.y) === 'sea');
+      }
       const near = this.nearestOther();
       const open = ctx.ui.isOpen();
-      if (near && !open) ctx.ui.setPrompt(`Talk to ${near.name} (T or click here). B is a word battle.`, () => this.talk(near));
+      const runText = this.starRun ? tickStarRun(this) : null;
+      const game = !open && !this.starRun ? nearestGame(this, this.gameSpots || []) : null;
+      if (runText) ctx.ui.setPrompt(runText, null);
+      else if (near && !open) ctx.ui.setPrompt(`Talk to ${near.name} (T or click here). B is a word battle.`, () => this.talk(near));
+      else if (game) ctx.ui.setPrompt(`${GAMES[game.game].emoji} ${GAMES[game.game].name}: press E or click here to play`, () => this.playGame(game));
       else ctx.ui.setPrompt(inPoison && !open ? 'You are standing in poison. Press E or click here to clean it with tasks.' : null, () => this.startTask());
       if (!open) this.checkQuestItems();
       this.animate(time, Boolean(vx || vy), this.terrain(p.x, p.y));

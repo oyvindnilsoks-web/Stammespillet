@@ -1,6 +1,8 @@
 import { escapeHtml } from '../translate.js';
 import { createUi } from './ui.js';
-import { loadWorld, cleanseWorld, presenceBeat, presenceState, startCouncilSession, startTask, submitTask, battleList, battleDo, presenceWorld, presenceVillage, artifactList, loadCouncils, startCultureBattle, submitCultureBattle, chatGet, chatSay } from '../api.js';
+import { loadWorld, cleanseWorld, presenceBeat, presenceState, startCouncilSession, startTask, submitTask, battleList, battleDo, presenceWorld, presenceVillage, artifactList, loadCouncils, startCultureBattle, submitCultureBattle, chatGet, chatSay, minigameScore, minigameInfo } from '../api.js';
+import { GAMES, FISH, mountGame, resultHtml } from './minigames.js';
+import { figurePortrait } from './figures.js';
 import { renderCouncil } from '../council.js';
 import { ensureFigures, figureSheetUrl } from './figures.js';
 import { mappedVillages, villagersOf, ownVillagers, playerLook, allQuests, noticesFor } from './data.js';
@@ -85,6 +87,14 @@ function createProgress(state, save) {
     playingAs() {
       return play.as || null;
     },
+    // The fish the player has caught: { id: how many }.
+    fish() {
+      return { ...(play.fish || {}) };
+    },
+    addFish(id) {
+      play.fish = { ...(play.fish || {}), [id]: ((play.fish || {})[id] || 0) + 1 };
+      progress.save();
+    },
     playAs(id) {
       play.as = id;
       progress.save();
@@ -156,14 +166,17 @@ export function startPlay(container, content, { state, save }) {
     document.addEventListener('keydown', onFullscreenKey);
   }
 
-  Promise.all([loadPhaser(), ensureFigures()])
-    .then(([Phaser]) => {
+  Promise.all([loadPhaser(), ensureFigures(), fetch('/data/villager-options.json').then((r) => r.json()).catch(() => null)])
+    .then(([Phaser, , options]) => {
       if (stopped) return;
       const wrap = container.querySelector('#play-wrap');
       ui = createUi(wrap);
       progress = createProgress(state, save);
 
       const ctx = { content, villages, ui, progress, mask: null, start: null };
+      // The pet of a villager, as an emoji (empty if none).
+      const pets = new Map(((options && options.pets) || []).map((o) => [o.v, o.emoji]));
+      ctx.petOf = (villager) => (villager && villager.charter && pets.get(String(villager.charter.pet || '').trim())) || '';
       ctx.look = playerLook(content, progress.playingAs());
       // The poison of the evil villages: fetched when the world is shown and now and then.
       ctx.world = null;
@@ -277,6 +290,84 @@ export function startPlay(container, content, { state, save }) {
           .then(() => ctx.refreshXp())
           .catch(() => {});
       };
+      // A minigame in a window: the game, then the score is saved and the result shown.
+      ctx.playMinigame = (id) => {
+        const game = GAMES[id];
+        if (!game || ui.isOpen()) return;
+        ui.openMinigame(
+          {
+            emoji: game.emoji,
+            title: game.name,
+            subtitle: `${game.no} · a minigame`,
+            intro: game.intro,
+            start: (box, again) =>
+              mountGame(id, box, async (score, info) => {
+                if (info && info.fish) progress.addFish(info.fish.id);
+                box.innerHTML = '<p class="muted">Counting the points…</p>';
+                const r = await minigameScore(id, score).catch(() => null);
+                ctx.showGameResult(box, id, score, info, r, again);
+              }),
+          },
+          null
+        );
+      };
+      ctx.showGameResult = (box, id, score, info, r, again) => {
+        box.innerHTML = resultHtml(id, score, info, r);
+        box.querySelector('[data-again]')?.addEventListener('click', again);
+        box.querySelector('[data-close]')?.addEventListener('click', () => ui.close());
+        if (r && r.xp > 0) ctx.refreshXp();
+      };
+      // The star run is played on the map; its result is shown in a window.
+      ctx.starRunDone = async (n, total, playAgain) => {
+        const r = await minigameScore('starrun', n).catch(() => null);
+        const game = GAMES.starrun;
+        ui.openMinigame({ emoji: game.emoji, title: game.name, subtitle: `${game.no} · a minigame`, intro: '', start: () => null }, null);
+        const box = document.querySelector('#mg-box');
+        if (box) ctx.showGameResult(box, 'starrun', n, { n, total }, r, () => {
+          ui.close();
+          playAgain();
+        });
+      };
+
+      // The card about the player.
+      ctx.openProfile = async () => {
+        if (ui.isOpen()) return;
+        const look = playerLook(content, progress.playingAs());
+        const v = look.villager;
+        const c = (v && v.charter) || {};
+        const words = (x) => String(x || '').split(',').map((w) => w.trim()).filter(Boolean);
+        const chips = (list) => list.map((w) => `<span class="chip on"><span>${escapeHtml(w)}</span></span>`).join(' ');
+        const tribe = v ? content.tribes.get(v.tribe_id) : null;
+        const fish = progress.fish();
+        const caught = FISH.filter((f) => fish[f.id]);
+        let info = null;
+        try {
+          info = await minigameInfo();
+        } catch {
+          // The card works without the scores.
+        }
+        const bests = Object.entries(GAMES)
+          .map(([id, g]) => `<li>${g.emoji} ${escapeHtml(g.name)}: <strong>${info && info.mine[id] ? info.mine[id].best : '–'}</strong>${info && info.mine[id] ? ` <span class="muted">(${info.mine[id].plays} games)</span>` : ''}</li>`)
+          .join('');
+        const rank = ctx.xp ? `Rank ${ctx.xp.rank.rank} · ${escapeHtml(ctx.xp.rank.name)} · ${ctx.xp.xp} XP` : '';
+        ui.openProfile(
+          `<div class="profile">
+            <div class="profile-head">
+              <div class="profile-figure">${v ? figurePortrait(look.frame) : ''}${ctx.petOf(v) ? `<span class="profile-pet">${ctx.petOf(v)}</span>` : ''}</div>
+              <div><h3>${v ? escapeHtml(v.name) : 'No villager yet'}</h3><p class="muted">${tribe ? escapeHtml(tribe.name) : ''}${c.role ? ` · ${escapeHtml(c.role)}` : ''}</p><p>${rank}</p></div>
+            </div>
+            ${words(c.traits).length ? `<p><strong>I am</strong> ${chips(words(c.traits))}</p>` : ''}
+            ${words(c.likes).length ? `<p><strong>I love</strong> ${chips(words(c.likes))}</p>` : ''}
+            ${words(c.fear).length ? `<p><strong>I am afraid of</strong> ${chips(words(c.fear))}</p>` : ''}
+            ${v ? '' : '<p class="muted">Make a villager on the Contribute page. Then you play as them.</p>'}
+            <p class="muted">Change your villager at any time on the Contribute page.</p>
+            <h3>Minigames</h3><ul class="profile-bests">${bests}</ul>
+            <h3>Fish book <span class="muted">${caught.length} of ${FISH.length}</span></h3>
+            <div class="fish-book">${FISH.map((f) => `<span class="fish ${fish[f.id] ? 'got' : ''}" title="${fish[f.id] ? escapeHtml(f.en + ' (' + f.no + ')') : '???'}">${f.emoji}<small>${fish[f.id] ? escapeHtml(f.en) : '???'}${fish[f.id] > 1 ? ` ×${fish[f.id]}` : ''}</small></span>`).join('')}</div>
+          </div>`
+        );
+      };
+
       ctx.challengePlayer = (pid) => {
         if (ui.isOpen()) return;
         ui.openBattle(battleApi, () => ctx.refreshXp(), () => ctx.refreshXp(), battleDo({ action: 'challenge-player', pid }));
@@ -395,7 +486,7 @@ export function startPlay(container, content, { state, save }) {
         const ownShield = (content.mine || []).length ? Math.max(...content.mine.map((id) => shieldOf[id] || 0)) : null;
         const poison = ctx.world && !ctx.world.paused ? `<span class="play-poison">Poison <strong>${ctx.world.percent}%</strong></span>${ownShield === null ? '' : `<span class="play-poison">Shield <strong>${ownShield}</strong></span>`}` : '';
         const xpPart = ctx.xp ? `<span>XP <strong>${ctx.xp.xp}</strong> · Rank <strong>${ctx.xp.rank.rank}</strong></span>` : '';
-        ui.setHud(`${picker}${poison}${xpPart}<button type="button" class="play-quests-btn" id="play-battle">Battle</button><button type="button" class="play-quests-btn" id="play-backpack">Backpack</button><button type="button" class="play-quests-btn" id="play-quests">Problems <strong>${openQuests}</strong></button><span>Villages visited <strong>${visited}/${villages.length}</strong></span><span>Villagers met <strong>${met}/${people.length}</strong></span>`);
+        ui.setHud(`${picker}${poison}${xpPart}<button type="button" class="play-quests-btn" id="play-me">Me</button><button type="button" class="play-quests-btn" id="play-battle">Battle</button><button type="button" class="play-quests-btn" id="play-backpack">Backpack</button><button type="button" class="play-quests-btn" id="play-quests">Problems <strong>${openQuests}</strong></button><span>Villages visited <strong>${visited}/${villages.length}</strong></span><span>Villagers met <strong>${met}/${people.length}</strong></span>`);
       };
 
       wrap.querySelector('#play-hud').addEventListener('change', (e) => {
@@ -426,6 +517,7 @@ export function startPlay(container, content, { state, save }) {
         if (e.target.closest('#play-quests') && !ui.isOpen()) ui.openQuestLog(ctx.questLog());
         if (e.target.closest('#play-battle')) ctx.openBattle();
         if (e.target.closest('#play-backpack')) ctx.openBackpack();
+        if (e.target.closest('#play-me')) ctx.openProfile();
       });
 
       const Boot = class extends Phaser.Scene {

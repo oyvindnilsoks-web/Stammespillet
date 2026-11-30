@@ -70,6 +70,9 @@ function copyTree(dir) {
 copyTree('public');
 copyTree('netlify/functions');
 copy('supabase/schema.sql');
+// Upgrades for schools that set up an earlier kit (see OPPDATERING.md).
+fs.mkdirSync(path.join(target, 'supabase/upgrades'), { recursive: true });
+fs.copyFileSync(path.join(root, 'supabase/migrations/20261130_villager_edits_and_minigames.sql'), path.join(target, 'supabase/upgrades/2026-11-30_villager_edits_and_minigames.sql'));
 copy('package-lock.json');
 
 // ---- the files that are different in the kit ----

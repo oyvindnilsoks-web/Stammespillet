@@ -186,7 +186,7 @@ function villagerFields(c) {
 
 function renderNav() {
   const pendingVillages = data.villages.filter((v) => v.status === 'pending').length;
-  const pendingVillagers = data.villagers.filter((c) => c.status === 'pending').length;
+  const pendingVillagers = data.villagers.filter((c) => c.status === 'pending' || c.pending).length;
   const count = (n) => (n ? ` <span class="count-badge">${n}</span>` : '');
   nav.innerHTML = `
     <button data-view="villages" class="${view === 'villages' ? 'active' : ''}">Villages${count(pendingVillages)}</button>
@@ -944,6 +944,25 @@ function renderVillageDetail(v) {
   );
 }
 
+// Text the student changed after the villager was approved: the teacher sees what is in the
+// game now and what the student wants, and approves it or not.
+function pendingBox(c) {
+  if (!c.pending || !c.pending.charter) return '';
+  const rows = Object.entries(c.pending.charter)
+    .map(([key, value]) => {
+      const was = (c.charter || {})[key] || '';
+      const original = c.pending.original && c.pending.original[key] ? `<br><span class="muted">Norsk: ${h(c.pending.original[key])}</span>` : '';
+      return `<tr><td><strong>${h(key)}</strong></td><td>${h(was) || '<span class="muted">(empty)</span>'}</td><td>${h(value) || '<span class="muted">(empty)</span>'}${original}</td></tr>`;
+    })
+    .join('');
+  return `<section class="admin-settings pending-box">
+      <h3>Changes waiting for you</h3>
+      <p class="muted">The student changed this text. The old text stays in the game until you approve.</p>
+      <div class="table-scroll"><table class="student-table"><thead><tr><th>Field</th><th>In the game now</th><th>New</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p><button class="choice-btn" data-pending-approve="${h(c.id)}">Approve the changes</button> <button class="small-btn danger" data-pending-reject="${h(c.id)}">Turn them down</button></p>
+    </section>`;
+}
+
 function renderVillagerDetail(c) {
   const f = villagerFields(c);
   const villageOptions = data.villages
@@ -957,6 +976,7 @@ function renderVillagerDetail(c) {
       <p class="muted">${h(villageName(c.tribe_id))} · sent by ${h(who(c.submitted_by))}</p>
     </div>
     ${statusButtons('characters', c)}
+    ${pendingBox(c)}
 
     <div class="detail-columns">
       <section>
@@ -988,6 +1008,18 @@ function renderVillagerDetail(c) {
         ${renderAnswers('villager', c.charter || {}, c.charter_original)}
       </section>
     </div>`;
+
+  for (const [attr, action, done] of [['pending-approve', 'pending-approve', 'The changes are in the game.'], ['pending-reject', 'pending-reject', 'The changes were turned down.']]) {
+    document.querySelector('[data-' + attr + ']')?.addEventListener('click', async () => {
+      try {
+        await api('POST', { action, id: c.id });
+        await reload();
+        flash(done);
+      } catch (err) {
+        if (err.message !== 'Logged out') flash(err.message, true);
+      }
+    });
+  }
 
   const formEl = document.getElementById('villager-form');
   formEl.addEventListener('submit', (e) => {

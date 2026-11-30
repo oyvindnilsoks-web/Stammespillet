@@ -303,4 +303,4 @@ async function markSeen(supabase, user) {
   return { ok: true };
 }
 
-module.exports = { questDone, XP_QUEST, decide, list, challenge, challengePlayer, pendingInvite, decline, unseenCount, accept, submit, cancel, markSeen, xpOf, INVITE_MS, QUESTIONS, XP_WIN, XP_PERFECT, XP_DRAW, XP_LOSS, MAX_OPEN, MAX_PER_DAY, TAKE_OVER_MS, OPEN_MS };
+module.exports = { addXp, withRank, questDone, XP_QUEST, decide, list, challenge, challengePlayer, pendingInvite, decline, unseenCount, accept, submit, cancel, markSeen, xpOf, INVITE_MS, QUESTIONS, XP_WIN, XP_PERFECT, XP_DRAW, XP_LOSS, MAX_OPEN, MAX_PER_DAY, TAKE_OVER_MS, OPEN_MS };

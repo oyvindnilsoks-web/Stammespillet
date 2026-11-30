@@ -297,6 +297,33 @@ export function createUi(wrap) {
       timer = setInterval(refresh, 2000);
     },
 
+    // A minigame: the intro and a Start button; then the game is built in the window by
+    // start(box), which returns a function that stops it (called if the window is closed).
+    openMinigame({ emoji, title, subtitle, intro, start }, closed) {
+      let stop = null;
+      show(
+        `<div class="play-window-head"><div><h2>${escapeHtml(emoji)} ${escapeHtml(title)}</h2><p class="muted">${escapeHtml(subtitle)}</p></div><button class="small-btn" data-close>Close</button></div>
+         <div class="mg-box" id="mg-box"><p class="play-text">${text(intro)}</p><div class="play-actions"><button class="choice-btn" id="mg-start">Start</button></div></div>`,
+        () => {
+          if (stop) stop();
+          closed && closed();
+        }
+      );
+      const box = overlay.querySelector('#mg-box');
+      const begin = () => {
+        box.innerHTML = '';
+        stop = start(box, begin) || null;
+      };
+      overlay.querySelector('#mg-start').addEventListener('click', begin);
+      overlay.querySelector('#mg-start').focus();
+    },
+
+    // A card about the player: the villager, the words they picked, the pet, XP and the
+    // minigames (best scores, the fish caught).
+    openProfile(html, closed) {
+      show(`<div class="play-window-head"><div><h2>Me</h2></div><button class="small-btn" data-close>Close</button></div>${html}`, closed);
+    },
+
     // A challenge from another student on the map: take it or say no.
     openInvite(invite, accept, decline, closed) {
       show(

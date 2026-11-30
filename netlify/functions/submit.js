@@ -3,6 +3,7 @@ const { parseCookies } = require('./_lib/cookies');
 const { verifySessionToken, SESSION_COOKIE, withSessionRenewal } = require('./_lib/session');
 const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
 const { translateToEnglish } = require('./_lib/translate');
+const villagerRules = require('./_lib/villager');
 const { validFigure } = require('./_lib/figures');
 
 const TYPES = ['village', 'shadow', 'villager'];
@@ -249,7 +250,7 @@ async function handleGet(supabase, user) {
     myVillages(supabase, user),
     supabase
       .from('characters')
-      .select('id, name, status, charter, charter_original, source_lang, tribe_id, sprite, updated_at')
+      .select('id, name, status, charter, charter_original, source_lang, tribe_id, sprite, pending, updated_at')
       .eq('submitted_by', user)
       .order('created_at'),
   ]);
@@ -387,6 +388,8 @@ async function saveVillager(supabase, user, body, charter, name, extra) {
   // he, she or it; anything else is he.
   if (!['he', 'she', 'it'].includes(charter.pronoun)) charter.pronoun = 'he';
   if (extra.original && typeof extra.original === 'object') extra.original.pronoun = charter.pronoun;
+  // The words to tap: only words from the lists.
+  villagerRules.cleanChoices(charter, extra.original);
 
   const tribeId = String(body.tribe_id || '');
   const { data: tribe, error: tribeErr } = await supabase
@@ -417,14 +420,33 @@ async function saveVillager(supabase, user, body, charter, name, extra) {
   if (body.id) {
     const { data: existing, error } = await supabase
       .from('characters')
-      .select('id, status')
+      .select('id, status, charter, charter_original, source_lang, sprite')
       .eq('id', body.id)
       .eq('submitted_by', user)
       .maybeSingle();
     if (error) return json(500, { error: error.message });
     if (!existing) return json(404, { error: 'Submission not found' });
-    if (existing.status !== 'pending') return json(409, { error: 'Your villager has already been reviewed by your teacher.' });
 
+    // In the game already: the choices count at once, changed text waits for the teacher.
+    if (existing.status === 'approved') {
+      const plan = villagerRules.planEdit(existing, charter, extra.original, extra.lang);
+      const update = {
+        charter: plan.charter,
+        charter_original: plan.original,
+        sprite: validFigure(body.sprite) ?? existing.sprite,
+        pending: plan.pending ? { ...plan.pending, at: new Date().toISOString() } : null,
+        updated_at: new Date().toISOString(),
+      };
+      const { error: upErr } = await supabase.from('characters').update(update).eq('id', existing.id);
+      if (upErr) return json(500, { error: upErr.message });
+      return json(200, { ok: true, id: existing.id, pending: Boolean(plan.pending) });
+    }
+    if (existing.status !== 'pending') return json(409, { error: 'Your teacher did not approve this villager. Talk to your teacher.' });
+
+    // Conversations from the longer form of older villagers are kept.
+    for (const key of villagerRules.KEPT) {
+      if (!fields.charter[key] && existing.charter && existing.charter[key]) fields.charter[key] = existing.charter[key];
+    }
     const { error: upErr } = await supabase.from('characters').update(fields).eq('id', existing.id);
     if (upErr) return json(500, { error: upErr.message });
     return json(200, { ok: true, id: existing.id });
@@ -434,7 +456,7 @@ async function saveVillager(supabase, user, body, charter, name, extra) {
   // (while the teacher has not approved it). A villager the teacher turned down does not count.
   const { data: mine, error: mineErr } = await supabase.from('characters').select('id').eq('submitted_by', user).in('status', ['pending', 'approved']).limit(1);
   if (mineErr) return json(500, { error: mineErr.message });
-  if (mine && mine.length) return json(409, { error: 'You have already made your villager. You can change it until your teacher has approved it.' });
+  if (mine && mine.length) return json(409, { error: 'You have already made your villager. You can change it at any time: press Edit under My submissions.' });
 
   const id = newId('char', name);
   const { error: insErr } = await supabase

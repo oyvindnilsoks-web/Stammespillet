@@ -29,7 +29,7 @@ Claude Code leder deg gjennom stegene under. Her er hele planen, så du vet hva 
 
 ### 2. Sett opp databasen
 
-Claude Code kjører `supabase/schema.sql` i prosjektet ditt (alle tabeller, stengt for nettleseren, og lagringsplass for bilder). Så sjekker den at det ble 24 tabeller og at lagringsplassen `media` finnes.
+Claude Code kjører `supabase/schema.sql` i prosjektet ditt (alle tabeller, stengt for nettleseren, og lagringsplass for bilder). Så sjekker den at det ble 25 tabeller og at lagringsplassen `media` finnes.
 
 ### 3. Fyll ut skolens opplysninger
 

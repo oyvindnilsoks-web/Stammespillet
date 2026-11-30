@@ -316,11 +316,21 @@ export function dialogTopics(villager) {
   if (asText(c.age)) intro.push(`Age: ${asText(c.age)}`);
   const job = asText(c.role) || asText(villager.role);
   if (job) intro.push(`Job: ${job}`);
+  // What the villager often says comes first, as a greeting.
+  if (asText(c.catchphrase)) topics.push({ id: 'hello', question: 'Hello!', answer: asText(c.catchphrase) });
   topics.push({ id: 'intro', question: 'Who are you?', answer: intro.join('\n') });
 
   const look = asText(c.appearance) || (c.personality ? '' : asText(villager.description));
   if (look) topics.push({ id: 'look', question: 'What do you look like?', answer: look });
-  if (asText(c.personality)) topics.push({ id: 'personality', question: 'What are you like?', answer: asText(c.personality) });
+  // The words the student tapped, and what they wrote about them.
+  const words = (v) => asText(v).split(',').map((x) => x.trim()).filter(Boolean);
+  const traits = words(c.traits);
+  const like = [traits.length && `I am ${list(traits)}.`, asText(c.personality)].filter(Boolean).join(' ');
+  if (like) topics.push({ id: 'personality', question: 'What are you like?', answer: like });
+  if (words(c.likes).length) topics.push({ id: 'likes', question: 'What do you love?', answer: `I love ${list(words(c.likes))}!` });
+  if (words(c.fear).length) topics.push({ id: 'fear', question: 'What are you afraid of?', answer: `I am afraid of ${list(words(c.fear))}. Please do not tell anyone.` });
+  const pet = words(c.pet)[0];
+  if (pet) topics.push({ id: 'pet', question: 'Is that your pet?', answer: `Yes! This is my ${pet}. It follows me everywhere.` });
 
   // Conversations the student wrote themselves: at most six.
   for (const letter of ['a', 'b', 'c', 'd', 'e', 'f']) {

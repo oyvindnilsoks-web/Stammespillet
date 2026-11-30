@@ -822,3 +822,67 @@ main.wide { max-width: 1000px; }
 /* Class list with student codes */
 .code-big { font-size: 1.3rem; letter-spacing: 0.15em; font-family: ui-monospace, Consolas, monospace; }
 @media print { header, nav, .admin-tabs, .admin-settings:not(.code-sheet), [data-print-codes], [data-clear-codes], .help-fab { display: none !important; } }
+
+/* Words to tap (the villager form) */
+.chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
+.chip { display: inline-flex; flex-direction: column; align-items: center; padding: 0.3rem 0.7rem; border: 1px solid var(--muted); border-radius: 999px; background: var(--bg); cursor: pointer; user-select: none; transition: transform 0.1s, background 0.15s; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip small { font-size: 0.7em; color: var(--muted-text); }
+.chip:hover { transform: translateY(-1px); border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.chip.on small { color: var(--bg); opacity: 0.8; }
+.chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chips-hint { margin: 0.1rem 0 0; font-size: 0.85em; }
+.note-box { padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 6px; }
+
+/* Minigames */
+.mg-box { min-height: 12rem; }
+.mg-row { display: flex; flex-wrap: wrap; gap: 0.8rem 1.4rem; align-items: center; }
+.mg-big { font-size: 1.15rem; }
+.mg-fishing { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.mg-water { border-radius: 10px; border: 2px solid #4a8aa3; touch-action: none; cursor: pointer; }
+.mg-side { flex: 1; min-width: 12rem; }
+.mg-bar { height: 18px; background: var(--bg); border: 1px solid var(--muted); border-radius: 999px; overflow: hidden; }
+.mg-bar > div { height: 100%; width: 30%; background: var(--error); transition: background 0.2s; }
+.mg-bar > div.good { background: #7fd678; }
+.mg-answer { display: flex; gap: 0.35rem; margin: 0.8rem 0; flex-wrap: wrap; }
+.mg-slot { display: inline-grid; place-items: center; width: 2.2rem; height: 2.6rem; border-bottom: 3px solid var(--accent); font-size: 1.5rem; font-weight: bold; text-transform: uppercase; }
+.mg-answer.flash-good .mg-slot { border-color: #7fd678; color: #7fd678; }
+.mg-tiles { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.mg-tile { width: 2.6rem; height: 2.6rem; font: bold 1.3rem Georgia, serif; text-transform: uppercase; border-radius: 8px; border: 2px solid #8b7a5c; background: linear-gradient(#6d6355, #4a4238); color: #f2e9da; cursor: pointer; box-shadow: 0 3px 0 #2a241c; }
+.mg-tile:hover:not(:disabled) { transform: translateY(-2px); }
+.mg-tile:disabled { opacity: 0.25; cursor: default; }
+.mg-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.6rem; }
+@media (max-width: 520px) { .mg-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mg-card { position: relative; height: 4.2rem; border-radius: 10px; border: 2px solid var(--accent); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; perspective: 600px; }
+.mg-card .mg-face { display: none; font-weight: bold; }
+.mg-card .mg-face.no { color: #9fd8ff; }
+.mg-card .mg-back { font-size: 1.6rem; }
+.mg-card.up .mg-face { display: inline; }
+.mg-card.up .mg-back { display: none; }
+.mg-card.up { animation: mg-flip 0.25s ease; background: var(--bg); }
+.mg-card.found { border-color: #7fd678; background: #24391f; cursor: default; }
+@keyframes mg-flip { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+.mg-swamp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
+.mg-hole { height: 5rem; border-radius: 50%; border: none; background: radial-gradient(ellipse at center, #2f3d22 0%, #1d2614 70%); color: var(--text); cursor: pointer; overflow: hidden; }
+.mg-slime { display: inline-flex; flex-direction: column; align-items: center; animation: mg-pop 0.18s ease-out; font-size: 1.8rem; line-height: 1; }
+.mg-slime em { font-style: normal; font-size: 0.95rem; font-weight: bold; background: rgba(0, 0, 0, 0.5); padding: 0.1rem 0.4rem; border-radius: 6px; margin-top: 0.15rem; }
+.mg-splat { font-size: 2rem; animation: mg-pop 0.2s ease-out; }
+@keyframes mg-pop { from { transform: translateY(40%) scale(0.4); } to { transform: none; } }
+.mg-result { text-align: center; }
+.mg-catch { font-size: 4rem; margin: 0.2rem 0; animation: mg-pop 0.4s ease-out; }
+.mg-xp { font-size: 2rem; font-weight: bold; color: #ffe28a; animation: mg-pop 0.35s ease-out; }
+.mg-new { color: #7fd678; font-weight: bold; }
+.mg-top { text-align: left; display: inline-block; margin: 0 auto; }
+.mg-top li.me { color: var(--accent); font-weight: bold; }
+
+/* The player's card */
+.profile-head { display: flex; gap: 1rem; align-items: center; }
+.profile-figure { position: relative; width: 72px; height: 72px; }
+.profile-figure canvas, .profile-figure img { width: 72px; height: 72px; image-rendering: pixelated; }
+.profile-pet { position: absolute; right: -18px; bottom: -4px; font-size: 1.8rem; }
+.profile-bests { padding-left: 1.1rem; }
+.fish-book { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fish-book .fish { display: inline-flex; flex-direction: column; align-items: center; width: 4.6rem; padding: 0.3rem; border: 1px solid var(--muted); border-radius: 8px; font-size: 1.6rem; filter: grayscale(1) brightness(0.4); }
+.fish-book .fish.got { filter: none; border-color: var(--accent); }
+.fish-book .fish small { font-size: 0.65rem; text-align: center; }

@@ -83,6 +83,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/minigame"
+  to = "/.netlify/functions/minigame"
+  status = 200
+
+[[redirects]]
   from = "/api/lexicon"
   to = "/.netlify/functions/lexicon"
   status = 200
