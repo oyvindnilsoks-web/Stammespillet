@@ -11,6 +11,7 @@ exports.handler = withSessionRenewal(async (event) => {
   const flags = {
     feideEnabled,
     nameLoginEnabled: process.env.ALLOW_NAME_LOGIN !== 'false',
+    codeLoginEnabled: process.env.ALLOW_CODE_LOGIN === 'true',
     translationEnabled: Boolean((process.env.DEEPL_API_KEY || '').trim()),
   };
   const cookies = parseCookies(event);
@@ -28,7 +29,7 @@ exports.handler = withSessionRenewal(async (event) => {
       displayTag = feideId.slice('name:'.length);
     } else {
       displayTag = crypto.createHash('sha256').update(feideId).digest('hex').slice(0, 8);
-      if (feideId.startsWith('feide:')) {
+      if (feideId.startsWith('feide:') || feideId.startsWith('code:')) {
         try {
           const student = await getStudent(feideId);
           if (student && student.display_name) displayTag = student.display_name;

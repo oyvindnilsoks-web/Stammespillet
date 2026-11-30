@@ -33,6 +33,19 @@ export async function nameLogin(name) {
   return res.json();
 }
 
+// Login with a student code from the teacher's class list.
+export async function codeLogin(code) {
+  const res = await fetch('/api/auth/code-login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Login failed - please try again.');
+  return data;
+}
+
 export function loginUrl() {
   return '/api/auth/login';
 }

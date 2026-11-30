@@ -195,6 +195,7 @@ function renderNav() {
     <button data-view="world" class="${view === 'world' ? 'active' : ''}">The poison</button>
     <button data-view="artifacts" class="${view === 'artifacts' ? 'active' : ''}">Artifacts${count((data.artifacts || []).filter((a) => a.status === 'pending').length)}</button>
     <button data-view="students" class="${view === 'students' ? 'active' : ''}">Students</button>
+    ${data.code_login ? `<button data-view="classlist" class="${view === 'classlist' ? 'active' : ''}">Class list</button>` : ''}
     <button data-view="settings" class="${view === 'settings' ? 'active' : ''}">Settings</button>
     <a href="#" id="admin-logout">Log out</a>`;
   nav.querySelectorAll('[data-view]').forEach((btn) =>
@@ -472,10 +473,105 @@ function renderStudents() {
   );
 }
 
+// The class list: the teacher writes the names, and every student gets a code to log in with.
+// A code is shown only when it is made (only a hash is saved); a student who loses theirs
+// gets a new one with Reset.
+let freshCodes = []; // codes made in this visit: { user_id, name, code }
+
+function renderClassList() {
+  const codeOf = new Map((data.codes || []).map((c) => [c.user_id, c]));
+  const students = (data.students || [])
+    .filter((s) => codeOf.has(s.user_id))
+    .sort((a, b) => (codeOf.get(a.user_id).class_name || '').localeCompare(codeOf.get(b.user_id).class_name || '', 'nb') || (a.display_name || '').localeCompare(b.display_name || '', 'nb'));
+  const rows = students
+    .map((s) => {
+      const c = codeOf.get(s.user_id);
+      const last = s.last_login ? new Date(s.last_login).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) : 'never';
+      return `<tr>
+        <td><strong>${h(s.display_name || '')}</strong></td><td>${h(c.class_name || '')}</td><td>${h(last)}</td>
+        <td>${c.disabled ? '<span class="status-badge status-rejected">switched off</span>' : '<span class="status-badge status-approved">on</span>'}</td>
+        <td><button class="small-btn" data-code-reset="${h(s.user_id)}">New code</button>
+            <button class="small-btn" data-code-toggle="${h(s.user_id)}" data-disabled="${c.disabled ? 'true' : 'false'}">${c.disabled ? 'Switch on' : 'Switch off'}</button></td>
+      </tr>`;
+    })
+    .join('');
+  const fresh = freshCodes.length
+    ? `<section class="admin-settings code-sheet">
+        <h3>New codes</h3>
+        <p><strong>Print or save this now.</strong> The codes are not saved anywhere and cannot be shown again. Lost one? Use <em>New code</em>.</p>
+        <div class="table-scroll"><table class="student-table"><thead><tr><th>Name</th><th>Code</th></tr></thead><tbody>${freshCodes
+          .map((f) => `<tr><td>${h(f.name)}</td><td><code class="code-big">${h(f.code)}</code></td></tr>`)
+          .join('')}</tbody></table></div>
+        <p><button class="small-btn" data-print-codes>Print</button> <button class="small-btn" data-clear-codes>Hide the codes</button></p>
+      </section>`
+    : '';
+  app.innerHTML = `
+    <p id="admin-flash" class="admin-flash" hidden></p>
+    ${fresh}
+    <section class="admin-settings">
+      <h2>Class list</h2>
+      <p class="muted">Write the students of a class, one name on each line (the first name and the first letter of the surname is enough). Everybody gets a code, and logs in with it at the start page. The names are only shown to you, never to the other students.</p>
+      <label class="charter-field"><span class="field-label">Class</span><input type="text" id="class-name" maxlength="40" placeholder="for example 7A"></label>
+      <label class="charter-field"><span class="field-label">Names (one on each line, at most 60)</span><textarea id="class-names" rows="8"></textarea></label>
+      <p><button class="choice-btn" id="codes-make">Make codes</button></p>
+    </section>
+    <section class="admin-settings">
+      <h2>Students with a code</h2>
+      ${rows ? `<div class="table-scroll"><table class="student-table"><thead><tr><th>Name</th><th>Class</th><th>Last login</th><th>Code</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Nobody yet.</p>'}
+      <p class="muted">To delete a student and everything they wrote, use the Students view.</p>
+    </section>`;
+
+  app.querySelector('#codes-make').addEventListener('click', async (e) => {
+    const names = app.querySelector('#class-names').value.split('\n');
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      const r = await api('POST', { action: 'codes-create', class_name: app.querySelector('#class-name').value, names });
+      freshCodes = r.created;
+      await reload();
+    } catch (err) {
+      button.disabled = false;
+      if (err.message !== 'Logged out') flash(err.message, true);
+    }
+  });
+  app.querySelectorAll('[data-code-reset]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const student = (data.students || []).find((s) => s.user_id === b.dataset.codeReset);
+      if (!confirm(`Make a new code for ${student ? student.display_name : 'this student'}? The old code stops working.`)) return;
+      try {
+        const r = await api('POST', { action: 'codes-reset', user_id: b.dataset.codeReset });
+        freshCodes = [{ user_id: b.dataset.codeReset, name: student ? student.display_name : '', code: r.code }];
+        await reload();
+      } catch (err) {
+        if (err.message !== 'Logged out') flash(err.message, true);
+      }
+    })
+  );
+  app.querySelectorAll('[data-code-toggle]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      try {
+        await api('POST', { action: 'codes-disable', user_id: b.dataset.codeToggle, disabled: b.dataset.disabled !== 'true' });
+        await reload();
+      } catch (err) {
+        if (err.message !== 'Logged out') flash(err.message, true);
+      }
+    })
+  );
+  app.querySelector('[data-print-codes]')?.addEventListener('click', () => window.print());
+  app.querySelector('[data-clear-codes]')?.addEventListener('click', () => {
+    freshCodes = [];
+    render();
+  });
+}
+
 function render() {
   renderNav();
   if (view === 'settings') {
     renderSettings();
+    return;
+  }
+  if (view === 'classlist' && data.code_login) {
+    renderClassList();
     return;
   }
   if (view === 'students') {

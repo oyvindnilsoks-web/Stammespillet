@@ -1,3 +1,5 @@
+import { SITE } from './site.js';
+
 // Hjelp-knappen (?) nederst til venstre på alle sider: elevguide, lærerveiledning og
 // om prosjektet. Teksten er vanlig HTML og ligger her i filen. Ingenting hentes fra
 // serveren, så knappen virker også før innlogging.
@@ -53,7 +55,7 @@ const STUDENT = `
 <p class="muted">Står du fortsatt fast? Spør læreren.</p>`;
 
 const TEACHER = `
-<p class="help-lede">Kort om hvordan <strong>The Game of Tribes</strong> fungerer for deg som lærer. Alt styres fra <strong>/admin.html</strong>.</p>
+<p class="help-lede">Kort om hvordan <strong>${SITE.title}</strong> fungerer for deg som lærer. Alt styres fra <strong>/admin.html</strong>.</p>
 
 <h3>Slik går det til</h3>
 <ol class="help-steps">
@@ -80,7 +82,7 @@ const TEACHER = `
   <li><strong>Landsråd:</strong> alle i landsbyen må stå inne i landsbyen samtidig, og én starter rådet. Rådet er åpent i 40 minutter. Rådslederen foreslår endringer (styreform, gud, lover, venner, fiender, ny leder, å ta land). Alle stemmer, og det vedtas med tre fjerdedeler. Venner og fiender får beskjed. Fiender kan ikke besøke hverandre.</li>
   <li><strong>Land:</strong> hver landsby har et hjemmeområde ingen kan ta. Én gang i døgnet kan rådet ta fritt land som grenser til deres (5 ruter, eller 7 med mye skjold). Land en annen landsby har tatt, kan det spørres om. Lederen i den landsbyen svarer innen 24 timer. Ja flytter landet. Nei, eller ikke noe svar, gir kulturkamp i 24 timer der minst halvparten fra hver landsby må delta, og best snitt per spiller vinner. Uavgjort går til forsvareren. Giften følger med landet. Flytter en landsby på kartet, mister den landet den har tatt. De onde landsbyene kan ikke ta land, bare spre gift.</li>
   <li><strong>XP og rang:</strong> 20 steg, bratt fra start. XP fås fra gloseduellene (30 per seier) og fra løste problemer (75). Tallene ligger i koden og er enkle å endre.</li>
-  <li><strong>Klanleksikon:</strong> biografier om innbyggerne, korte tekster om landsbyene og verdenshistorien skrives av Claude og oppdateres hver mandag cirka 08:10 av en planlagt oppgave, så lenge Claude-appen er åpen. Elevene kan lese det på norsk.</li>
+  <li><strong>Klanleksikon:</strong> ${SITE.original ? 'biografier om innbyggerne, korte tekster om landsbyene og verdenshistorien skrives av Claude og oppdateres hver mandag cirka 08:10 av en planlagt oppgave, så lenge Claude-appen er åpen. Elevene kan lese det på norsk.</li>' : 'biografier om innbyggerne, korte tekster om landsbyene og verdenshistorien skrives av Claude. Det er valgfritt og settes opp med Claude Code (se KLANLEKSIKON.md i mappen). Elevene kan lese det på norsk.</li>'}
 </ul>
 
 <h3>Personvern</h3>
@@ -98,7 +100,7 @@ const TEACHER = `
 </ol>`;
 
 const ABOUT = `
-<p class="help-lede"><strong>The Game of Tribes</strong> er et rollespill som er laget av elevene på <strong>7. trinn ved Egge barneskole</strong> i Steinkjer.</p>
+${SITE.original ? `<p class="help-lede"><strong>${SITE.title}</strong> er et rollespill som er laget av elevene på <strong>${SITE.grade} ved ${SITE.school}</strong> i ${SITE.municipality}.</p>` : `<p class="help-lede"><strong>${SITE.title}</strong> er et rollespill der elevene på <strong>${SITE.grade} ved ${SITE.school}</strong> i ${SITE.municipality} har funnet på landsbyene og innbyggerne sine. Spillet er opprinnelig laget av Øyvind Nilsen Oksvold og elevene på 7. trinn ved Egge barneskole i Steinkjer.</p>`}
 <p>Elevene har funnet på alt som finnes i spillet: landsbyene, innbyggerne, skyggelandsbyene, lovene og historiene. De har tegnet artefaktene og skrevet problemene innbyggerne sliter med. Klassen har også bestemt hvem som er venner og fiender, og hvem som tar land fra hvem.</p>
 <p>Spillet er laget for å øve engelsk: elevene skriver, leser og snakker engelsk sammen, og lærer gloser mens de renser den onde giften fra kartet.</p>
 <h3>Læringsmål nådd</h3>
@@ -107,7 +109,7 @@ const ABOUT = `
 <p><strong>Også tverrfaglig:</strong> <em>Matematikk</em> (regnestykkene som renser giften), <em>samfunnsfag og demokrati og medborgerskap</em> (landsråd, avstemning med tre fjerdedels flertall, allianser og avtaler mellom landsbyer) og <em>digitale ferdigheter</em> (skrive, tegne, skanne og samarbeide på nett).</p>
 <p class="muted"><a href="https://www.udir.no/lk20/eng01-06/kompetansemaal-og-vurdering/kv3" target="_blank" rel="noopener">Kompetansemålene hos Utdanningsdirektoratet</a></p>
 <h3>Hvordan det er laget</h3>
-<p>Læreren har laget spillet sammen med elevene, og har fått hjelp av Claude (en AI fra Anthropic) til å skrive programmet og tekstene i Klanleksikonet. Elevenes egne tekster er det som bestemmer innholdet.</p>
+${SITE.original ? '<p>Læreren har laget spillet sammen med elevene, og har fått hjelp av Claude (en AI fra Anthropic) til å skrive programmet og tekstene i Klanleksikonet. Elevenes egne tekster er det som bestemmer innholdet.</p>' : '<p>Spillet er laget av Øyvind Nilsen Oksvold sammen med elevene på 7. trinn ved Egge barneskole, med hjelp fra Claude (en AI fra Anthropic) til å skrive programmet og tekstene i Klanleksikonet. Elevenes egne tekster er det som bestemmer innholdet.</p>'}
 <h3>Bygget med</h3>
 <ul class="help-list">
   <li>Phaser for 2D-spillet, Supabase og Netlify for data og nettside.</li>
@@ -115,12 +117,41 @@ const ABOUT = `
   <li>Figurer og byggesteiner fra Kenney (CC0).</li>
   <li>Innlogging med Feide.</li>
 </ul>
-<p class="muted">Steinkjer kommune · Egge barneskole</p>`;
+<p class="muted">${SITE.municipality} kommune · ${SITE.school}</p>`;
+
+// A school without Feide logs in with codes: the texts about Feide are replaced.
+function forLogin(html) {
+  if (SITE.login !== 'code') return html;
+  // Plain text swaps (no patterns): every piece is cut out between two known markers.
+  const between = (text, start, end, replacement) => {
+    const a = text.indexOf(start);
+    if (a < 0) return text;
+    const b = text.indexOf(end, a);
+    return b < 0 ? text : text.slice(0, a) + replacement + text.slice(b + end.length);
+  };
+  let out = html;
+  out = between(
+    out,
+    '<p>Trykk <span class="k">Log in with Feide</span>',
+    '</p>',
+    '<p>Skriv koden du har fått av læreren, for eksempel <span class="k">ABCD-EFGH</span>, og trykk <span class="k">Log in</span>. Du bruker den samme koden hver gang. Har du mistet den, spør læreren om en ny.</p>'
+  );
+  out = out.split('Logg inn igjen med Feide.').join('Logg inn igjen med koden din.');
+  out = out.split(', så du også logges ut av Feide.').join('.');
+  out = out.split('De logger inn med Feide.').join('De logger inn med koden de har fått fra klasselista (i admin).');
+  out = out.split('Innlogging skjer med Feide. Alle data ligger i Supabase').join('Innlogging skjer med koder fra klasselista (bare en kode som ingen kan lese, lagres). Alle data ligger i Supabase');
+  out = out.split(' Da logges de også ut av Feide.').join('');
+  out = out.split('<li>Innlogging med Feide.</li>').join('<li>Innlogging med koder fra klasselista.</li>');
+  out = out
+    .split('<li><strong>Students:</strong>')
+    .join('<li><strong>Class list:</strong> skriv navnene i klassen (ett navn på hver linje), så får hver elev en kode som vises bare den ene gangen. Skriv ut arket. Mistet en elev koden, trykker du <em>New code</em>. <em>Switch off</em> stenger en kode.</li>\n  <li><strong>Students:</strong>');
+  return out;
+}
 
 const PAGES = {
-  student: { title: 'Elevguide', text: 'Slik skriver du landsbyen og innbyggeren din, og slik spiller du.', icon: '📖', html: STUDENT },
-  teacher: { title: 'Lærerveiledning', text: 'Hva du styrer, reglene i spillet og personvern.', icon: '🧭', html: TEACHER },
-  about: { title: 'Om prosjektet', text: 'Et spill laget av elevene på 7. trinn ved Egge barneskole.', icon: '🏰', html: ABOUT },
+  student: { title: 'Elevguide', text: 'Slik skriver du landsbyen og innbyggeren din, og slik spiller du.', icon: '📖', html: forLogin(STUDENT) },
+  teacher: { title: 'Lærerveiledning', text: 'Hva du styrer, reglene i spillet og personvern.', icon: '🧭', html: forLogin(TEACHER) },
+  about: { title: 'Om prosjektet', text: SITE.original ? `Et spill laget av elevene på ${SITE.grade} ved ${SITE.school}.` : `Et spill med landsbyene til elevene ved ${SITE.school}.`, icon: '🏰', html: forLogin(ABOUT) },
 };
 
 export function mountHelp() {

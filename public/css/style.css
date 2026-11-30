@@ -818,3 +818,7 @@ main.wide { max-width: 1000px; }
 
 .choice-row { display: flex; gap: 1.2rem; margin-top: 0.3rem; }
 .choice-inline { display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* Class list with student codes */
+.code-big { font-size: 1.3rem; letter-spacing: 0.15em; font-family: ui-monospace, Consolas, monospace; }
+@media print { header, nav, .admin-tabs, .admin-settings:not(.code-sheet), [data-print-codes], [data-clear-codes], .help-fab { display: none !important; } }

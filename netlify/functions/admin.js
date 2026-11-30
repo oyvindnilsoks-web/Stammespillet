@@ -4,6 +4,7 @@ const { ADMIN_COOKIE, isAdminToken } = require('./_lib/session');
 const worldLib = require('./_lib/world');
 const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
 const { loadOwners } = require('./_lib/students');
+const { newCode, hashCode, showCode } = require('./_lib/codes');
 
 const BUCKET = 'media';
 const STATUSES = ['pending', 'approved', 'rejected', 'archived'];
@@ -52,6 +53,13 @@ async function loadAll(supabase) {
   } catch (e) {
     console.error('Could not load the world:', e.message);
   }
+  let codeRows = [];
+  try {
+    const { data: codes } = await supabase.from('student_codes').select('user_id, class_name, disabled');
+    codeRows = codes || [];
+  } catch (e) {
+    console.error('Could not load student codes:', e.message);
+  }
   const [villages, villagers, media, settings, memberRows, studentRows, councilRows] = await Promise.all([
     supabase.from('tribes').select('*').order('created_at'),
     supabase.from('characters').select('*').order('created_at'),
@@ -77,6 +85,8 @@ async function loadAll(supabase) {
   return json(200, {
     owners,
     members,
+    code_login: process.env.ALLOW_CODE_LOGIN === 'true',
+    codes: codeRows,
     students: studentRows.data,
     councils: councilRows.data,
     world: worldState,
@@ -182,8 +192,8 @@ async function setOwner(supabase, { table, id, owner }) {
 // unless villagers from other students or other group members depend on it.
 // Then it stays, but is no longer linked to the student.
 async function deleteStudent(supabase, { user_id: userId }) {
-  if (typeof userId !== 'string' || !userId.startsWith('feide:')) {
-    return json(400, { error: 'Choose a student who has logged in with Feide.' });
+  if (typeof userId !== 'string' || !(userId.startsWith('feide:') || userId.startsWith('code:'))) {
+    return json(400, { error: 'Choose a student from the list.' });
   }
   const { data: student, error: studentErr } = await supabase.from('students').select('user_id, is_admin').eq('user_id', userId).maybeSingle();
   if (studentErr) return json(500, { error: studentErr.message });
@@ -241,6 +251,7 @@ async function deleteStudent(supabase, { user_id: userId }) {
     ['village_members', 'user_id'],
     ['drafts', 'owner_id'],
     ['progress', 'feide_id'],
+    ['student_codes', 'user_id'],
     ['students', 'user_id'],
   ]) {
     const { error } = await supabase.from(table).delete().eq(column, userId);
@@ -416,6 +427,51 @@ async function worldReset(supabase) {
   return json(200, { ok: true });
 }
 
+// ---- class list: student codes ----
+
+const MAX_CLASS = 60;
+const cleanName = (v) => (typeof v === 'string' ? v.replace(/s+/g, ' ').trim().slice(0, 60) : '');
+
+// A class list: one student for each name, each with a code that is shown now and never again.
+async function codesCreate(supabase, { class_name: className, names }) {
+  if (process.env.ALLOW_CODE_LOGIN !== 'true') return json(409, { error: 'Code login is not switched on (ALLOW_CODE_LOGIN).' });
+  if (!Array.isArray(names)) return json(400, { error: 'Send a list of names.' });
+  const list = [...new Set(names.map(cleanName).filter(Boolean))];
+  if (!list.length) return json(400, { error: 'Write at least one name.' });
+  if (list.length > MAX_CLASS) return json(400, { error: `At most ${MAX_CLASS} names at a time.` });
+  const created = [];
+  for (const name of list) {
+    const userId = 'code:' + crypto.randomBytes(6).toString('hex');
+    const code = newCode();
+    const { error: studentErr } = await supabase.from('students').insert({ user_id: userId, display_name: name });
+    if (studentErr) return json(500, { error: studentErr.message });
+    const { error } = await supabase.from('student_codes').insert({ user_id: userId, code_hash: hashCode(code), class_name: cleanName(className) });
+    if (error) {
+      await supabase.from('students').delete().eq('user_id', userId);
+      return json(500, { error: error.message });
+    }
+    created.push({ user_id: userId, name, code: showCode(code) });
+  }
+  return json(200, { ok: true, created });
+}
+
+// A new code for a student who has lost theirs. The old one stops working.
+async function codesReset(supabase, { user_id: userId }) {
+  if (typeof userId !== 'string' || !userId.startsWith('code:')) return json(400, { error: 'Choose a student from the class list.' });
+  const code = newCode();
+  const { data, error } = await supabase.from('student_codes').update({ code_hash: hashCode(code), disabled: false }).eq('user_id', userId).select('user_id');
+  if (error) return json(500, { error: error.message });
+  if (!data || !data.length) return json(404, { error: 'No such student.' });
+  return json(200, { ok: true, code: showCode(code) });
+}
+
+async function codesDisable(supabase, { user_id: userId, disabled }) {
+  if (typeof userId !== 'string' || !userId.startsWith('code:') || typeof disabled !== 'boolean') return json(400, { error: 'Invalid request.' });
+  const { error } = await supabase.from('student_codes').update({ disabled }).eq('user_id', userId);
+  if (error) return json(500, { error: error.message });
+  return json(200, { ok: true });
+}
+
 // Every village gets only its home region back; open land claims are closed.
 async function landReset(supabase) {
   await worldLib.saveState(supabase, { owners: '', owner_ids: [], anchors: {} });
@@ -445,6 +501,9 @@ const ACTIONS = {
   'delete-artifact': deleteArtifact,
   'world-reset': worldReset,
   'land-reset': landReset,
+  'codes-create': codesCreate,
+  'codes-reset': codesReset,
+  'codes-disable': codesDisable,
   delete: deleteRow,
   'upload-url': uploadUrl,
   'add-media': addMedia,

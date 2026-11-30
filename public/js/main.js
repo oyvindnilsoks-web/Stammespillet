@@ -1,4 +1,4 @@
-import { getSession, nameLogin, loginUrl, logoutUrl, loadProgress, saveProgress, onlineBeat, onlineList } from './api.js';
+import { getSession, nameLogin, codeLogin, loginUrl, logoutUrl, loadProgress, saveProgress, onlineBeat, onlineList } from './api.js';
 import { loadAllContent } from './content.js';
 import { renderLexicon } from './lexicon.js';
 import { renderGallery } from './gallery.js';
@@ -6,6 +6,7 @@ import { renderContribute } from './contribute.js';
 import { startPlay } from './play/index.js';
 import { enableTranslation, escapeHtml } from './translate.js';
 import { mountHelp } from './help.js';
+import { SITE } from './site.js';
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -124,23 +125,34 @@ function takeLoginError() {
   return /^[a-z0-9_]{1,60}$/.test(why) ? `${message} (code: ${why})` : message;
 }
 
-function showLoginScreen({ feideEnabled = false, nameLoginEnabled = true } = {}) {
+function showLoginScreen({ feideEnabled = false, nameLoginEnabled = true, codeLoginEnabled = false } = {}) {
   const loginError = takeLoginError();
   app.innerHTML = `
     <div class="login-box">
       <img class="cover-art" src="/assets/images/lore/cover-art.jpg" alt="" onerror="this.style.display='none'">
-      <h1>The Game of Tribes</h1>
+      <h1>${escapeHtml(SITE.title)}</h1>
       ${
         feideEnabled
           ? `<p>Log in with your school account to save your work.</p>
              <a class="choice-btn feide-btn" id="feide-login" href="${loginUrl()}">Log in with Feide</a>
              ${nameLoginEnabled ? '<p class="muted">No Feide yet? Type your name instead.</p>' : ''}`
-          : nameLoginEnabled
-            ? '<p>Type your name to play and save your progress.</p>'
+          : codeLoginEnabled
+            ? '<p>Log in with the code your teacher gave you.</p>'
+            : nameLoginEnabled
+              ? '<p>Type your name to play and save your progress.</p>'
             : '<p>Logging in is not open right now. Ask your teacher.</p>'
       }
       ${
-        nameLoginEnabled
+        codeLoginEnabled
+          ? `<form id="code-form">
+        <label for="login-code" class="muted">Your code from your teacher</label>
+        <input id="login-code" name="code" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required />
+        <button type="submit" class="choice-btn">Log in</button>
+      </form>`
+          : ''
+      }
+      ${
+        nameLoginEnabled && !codeLoginEnabled
           ? `<form id="login-form">
         <label for="login-name" class="muted">Your name</label>
         <input id="login-name" name="name" placeholder="e.g. Kari S" autocomplete="off" required />
@@ -152,6 +164,18 @@ function showLoginScreen({ feideEnabled = false, nameLoginEnabled = true } = {})
     </div>
   `;
 
+  const codeForm = document.getElementById('code-form');
+  codeForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorEl.hidden = true;
+    try {
+      await codeLogin(document.getElementById('login-code').value);
+      window.location.reload();
+    } catch (err) {
+      errorEl.textContent = err.message;
+      errorEl.hidden = false;
+    }
+  });
   const form = document.getElementById('login-form');
   const errorEl = document.getElementById('login-error');
   if (loginError) {

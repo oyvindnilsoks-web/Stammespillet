@@ -1,0 +1,13 @@
+The Game of Tribes (startpakke)
+Copyright (c) Øyvind Nilsen Oksvold. All rights reserved.
+
+This package is shared with selected schools. The school that has received it may set it up and
+use it in its own teaching. It must not be passed on.
+
+Parts made by others, with their own licences:
+
+- Phaser 3.90.0, a 2D game engine. MIT licence. See public/vendor/PHASER-LICENSE.txt.
+- "Tiny Town" and "Tiny Dungeon" by Kenney (www.kenney.nl), Creative Commons Zero (CC0 1.0).
+  Used for public/assets/game/town.png and heroes.png. See public/assets/game/CREDITS.txt.
+- @supabase/supabase-js (MIT), jose (MIT), cookie (MIT): see package.json.
+- The world map public/assets/images/lore/overview-map.jpg was made for this project (see public/assets/game/CREDITS.txt).

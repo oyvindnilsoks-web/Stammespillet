@@ -18,6 +18,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/auth/code-login"
+  to = "/.netlify/functions/auth-code-login"
+  status = 200
+
+[[redirects]]
   from = "/api/auth/callback"
   to = "/.netlify/functions/auth-callback"
   status = 200
