@@ -213,6 +213,14 @@ vilkårlig test-id for å logge inn og teste hele løpet.
 Se [`SETUP.md`](SETUP.md) for full liste over miljøvariabler,
 `.env.example`, hvordan koble på ekte Feide, og deploy-kommandoer.
 
+## Passord for hele nettstedet
+
+Hele nettstedet (sider og `/api/*`) er stengt bak et felles passord som læreren gir
+elevene. Det sjekkes på serveren av Edge Function `netlify/edge-functions/passord.js`
+før noe annet lastes. Riktig passord gir en kake som varer et halvt år på enheten.
+Bare SHA-256 av passordet ligger i koden; bytt `PASSORD_SHA256` for å endre det
+(kommandoen står øverst i filen).
+
 ## Deploy
 
 **Live på https://stammespillet.netlify.app.** Redeploy etter endringer:
