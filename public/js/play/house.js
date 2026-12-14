@@ -338,6 +338,11 @@ export function createHouseScene(Phaser, ctx) {
       const k = this.keys;
       let vx = (k.RIGHT.isDown || k.D.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown ? 1 : 0);
       let vy = (k.DOWN.isDown || k.S.isDown ? 1 : 0) - (k.UP.isDown || k.W.isDown ? 1 : 0);
+      // The joystick on a touch screen, when no key is held.
+      if (!vx && !vy && ctx.stick && (ctx.stick.x || ctx.stick.y)) {
+        vx = ctx.stick.x;
+        vy = ctx.stick.y;
+      }
       if (vx || vy) this.target = null;
       else if (this.target) {
         const dx = this.target.x - p.x;
