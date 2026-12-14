@@ -33,8 +33,8 @@ export function buildMask(image) {
     const luma = 0.3 * r + 0.59 * g + 0.11 * b;
     // Sea and snow: not much yellow (red well above blue), and not dark forest.
     blocked[i] = r - b < 45 && luma >= 105 ? 1 : 0;
-    // The sea is a little blue, the snow on the mountains a little warm.
-    wet[i] = r - b < 28 ? 1 : 0;
+    // The sea is a little blue (or green), the snow on the mountains a little warm.
+    wet[i] = r - b < 28 || g >= r - 3 ? 1 : 0;
   }
 
   // The decorative frame around the map is never walkable.
@@ -69,7 +69,7 @@ export function sampleBiome(image, fx, fy) {
     const b = px[i * 4 + 2];
     const luma = 0.3 * r + 0.59 * g + 0.11 * b;
     let kind = 'land';
-    if (r - b < 45 && luma >= 105) kind = r - b < 28 ? 'sea' : 'mountain';
+    if (r - b < 45 && luma >= 105) kind = r - b < 28 || g >= r - 3 ? 'sea' : 'mountain';
     else if (luma < 92) kind = 'forest';
     else if (r > 170 && g / r < 0.8) kind = 'desert';
     votes[kind]++;

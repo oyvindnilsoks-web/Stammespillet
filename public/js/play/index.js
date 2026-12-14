@@ -1,6 +1,6 @@
 import { escapeHtml } from '../translate.js';
 import { createUi } from './ui.js';
-import { loadWorld, cleanseWorld, presenceBeat, presenceState, startCouncilSession, startTask, submitTask, battleList, battleDo, presenceWorld, presenceVillage, artifactList, loadCouncils, startCultureBattle, submitCultureBattle, chatGet, chatSay, minigameScore, minigameInfo } from '../api.js';
+import { loadWorld, cleanseWorld, deliverToVillage, presenceBeat, presenceState, startCouncilSession, startTask, submitTask, battleList, battleDo, presenceWorld, presenceVillage, artifactList, loadCouncils, startCultureBattle, submitCultureBattle, chatGet, chatSay, minigameScore, minigameInfo } from '../api.js';
 import { GAMES, FISH, mountGame, resultHtml } from './minigames.js';
 import { figurePortrait } from './figures.js';
 import { renderCouncil } from '../council.js';
@@ -8,6 +8,10 @@ import { ensureFigures, figureSheetUrl } from './figures.js';
 import { mappedVillages, villagersOf, ownVillagers, playerLook, allQuests, noticesFor } from './data.js';
 import { createWorldScene } from './world.js';
 import { createVillageScene } from './village.js';
+import { createHouseScene } from './house.js';
+import { preloadTerrain } from './terrain.js';
+import { RESOURCES, RESOURCE_IDS, bagTotal, bagText, BAG_SIZE, REGROW_MS } from './resources.js';
+import { homeVillage, currentGoal } from './guide.js';
 
 // The 2D game: walk around the world map, go into the villages the students
 // wrote, and talk to the villagers. The game engine (Phaser) is a big file, so
@@ -54,12 +58,50 @@ function createProgress(state, save) {
       play.talked = [...talked];
       progress.save();
     },
-    setPosition(x, y) {
-      play.x = Math.round(x);
-      play.y = Math.round(y);
+    // Where the figure stood, as fractions 0 to 1 of the map (the world grew, the fractions did not).
+    setPosition(fx, fy) {
+      play.fx = Math.round(fx * 100000) / 100000;
+      play.fy = Math.round(fy * 100000) / 100000;
+      delete play.x;
+      delete play.y;
     },
     position() {
-      return Number.isFinite(play.x) && Number.isFinite(play.y) ? { x: play.x, y: play.y } : null;
+      if (Number.isFinite(play.fx) && Number.isFinite(play.fy)) return { fx: play.fx, fy: play.fy };
+      // Saved before the world grew: pixels of a map 2800 x 2118.
+      return Number.isFinite(play.x) && Number.isFinite(play.y) ? { fx: play.x / 2800, fy: play.y / 2118 } : null;
+    },
+    // The basket of gathered things: { wood, stone, food, crystal }.
+    bag() {
+      return { ...(play.bag || {}) };
+    },
+    setBag(bag) {
+      play.bag = bag;
+      progress.save();
+    },
+    // When each place to gather was last emptied (ms), so it grows back after a while.
+    gathered() {
+      return { ...(play.gathered || {}) };
+    },
+    markGathered(id) {
+      const now = Date.now();
+      const kept = Object.entries(play.gathered || {}).filter(([, t]) => now - t < REGROW_MS);
+      play.gathered = Object.fromEntries([...kept, [id, now]]);
+      progress.save();
+    },
+    // The own house: colours and furniture (see house.js).
+    house() {
+      return play.house ? JSON.parse(JSON.stringify(play.house)) : null;
+    },
+    setHouse(house) {
+      play.house = house;
+      progress.save();
+    },
+    welcomed() {
+      return Boolean(play.welcomed);
+    },
+    setWelcomed() {
+      play.welcomed = 2;
+      progress.save();
     },
     // 'open' (heard about it), 'found' (found the answer), 'done' (told the villager).
     quest(id) {
@@ -142,7 +184,7 @@ export function startPlay(container, content, { state, save }) {
   container.innerHTML = `
     <div class="play">
       <div class="play-wrap" id="play-wrap"><div id="play-canvas"><p class="muted play-loading">Loading the world…</p></div><button type="button" class="play-fs" id="play-fs" title="Fullscreen (F)" aria-label="Fullscreen" hidden>⛶</button></div>
-      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the map.</p>
+      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice.</p>
     </div>`;
 
   // Fullscreen for the game (the whole play area, with the windows on top of it): the
@@ -329,6 +371,94 @@ export function startPlay(container, content, { state, save }) {
         });
       };
 
+      // The own village, in the window at its gate: its level, what it needs, and a
+      // button to give everything in the basket.
+      ctx.homePanel = (tribeId) => {
+        const home = homeVillage(ctx);
+        const mine = (content.mine || []).includes(tribeId) || (home && home.tribe.id === tribeId);
+        if (!mine) return null;
+        return {
+          html: (message = '') => {
+            const v = (ctx.world && ctx.world.villages && ctx.world.villages[tribeId]) || { stock: {}, level: 1, name: 'Camp', next: { level: 2, name: 'Hamlet', needs: { wood: 15, food: 10 } } };
+            const stock = v.stock || {};
+            const bars = v.next
+              ? RESOURCE_IDS.filter((id) => v.next.needs[id])
+                  .map((id) => {
+                    const have = Math.min(stock[id] || 0, v.next.needs[id]);
+                    const pct = Math.round((have / v.next.needs[id]) * 100);
+                    return `<li><span>${RESOURCES[id].emoji} ${RESOURCES[id].name}</span><span class="home-bar"><i style="width:${pct}%"></i></span><strong>${have}/${v.next.needs[id]}</strong></li>`;
+                  })
+                  .join('')
+              : '';
+            const bag = progress.bag();
+            const stars = '★'.repeat(v.level) + '☆'.repeat(5 - v.level);
+            return `<h3>🏠 Your village · ${stars} ${escapeHtml(v.name || '')}</h3>
+              ${v.next ? `<p class="muted">To become a ${escapeHtml(v.next.name)}, the village needs:</p><ul class="home-needs">${bars}</ul>` : '<p>Your village is as big as it can be. Well done, all of you!</p>'}
+              ${message ? `<p class="home-message">${escapeHtml(message)}</p>` : ''}
+              <div class="play-actions">${bagTotal(bag) ? `<button class="choice-btn" data-give>Give my basket: ${escapeHtml(bagText(bag))}</button>` : '<span class="muted">Your basket is empty. Gather 🪵 🪨 🍓 💎 out in the world and bring it here.</span>'}</div>`;
+          },
+          give: async () => {
+            const bag = progress.bag();
+            let r;
+            try {
+              r = await deliverToVillage(tribeId, bag);
+            } catch (err) {
+              return err.message;
+            }
+            if (!r.ok) return r.error || 'Could not give the things now.';
+            const left = { ...bag };
+            for (const id of RESOURCE_IDS) left[id] = Math.max(0, (left[id] || 0) - ((r.given && r.given[id]) || 0));
+            progress.setBag(left);
+            const before = ctx.world && ctx.world.villages && ctx.world.villages[tribeId] ? ctx.world.villages[tribeId].level : 1;
+            if (ctx.world) ctx.world.villages = { ...(ctx.world.villages || {}), [tribeId]: r.village };
+            ctx.onWorld?.();
+            ctx.refreshHud();
+            const gave = bagText(r.given || {}, 'nothing');
+            return r.village.level > before ? `🎉 Thank you! You gave ${gave}. The village grew to level ${r.village.level}: ${r.village.name}!` : `Thank you! You gave ${gave}.`;
+          },
+        };
+      };
+
+      // The big map. From a waystone it can take the player to a village they have been to.
+      ctx.openMap = (atWaystone = false) => {
+        if (ui.isOpen()) return;
+        const home = homeVillage(ctx);
+        const you = ctx.playerSpot ? ctx.playerSpot() : null;
+        const goal = ctx.goal && Number.isFinite(ctx.goal.x) && ctx.playerSpot ? { fx: ctx.goal.x / 8960, fy: ctx.goal.y / 6720 } : null;
+        const here = you ? villages.find((v) => Math.hypot(v.fx - you.fx, v.fy - you.fy) < 0.03) : null;
+        ui.openWorldMap({
+          mapUrl: '/assets/images/lore/overview-map.jpg',
+          villages: villages.map((v) => ({
+            id: v.tribe.id,
+            name: v.tribe.name,
+            fx: v.fx,
+            fy: v.fy,
+            level: (ctx.world && ctx.world.villages && ctx.world.villages[v.tribe.id] && ctx.world.villages[v.tribe.id].level) || 1,
+            visited: progress.visited.has(v.tribe.id) || (home && home.tribe.id === v.tribe.id),
+            home: home && home.tribe.id === v.tribe.id,
+            shadow: v.tribe.charter_type === 'shadow',
+            here: here && here.tribe.id === v.tribe.id,
+          })),
+          you,
+          goal,
+          travel: atWaystone && ctx.travelTo ? (id) => ctx.travelTo(id) : null,
+        });
+      };
+      ctx.goal = null;
+      ctx.setGoal = (goal) => {
+        ctx.goal = goal;
+        ui.setGoal(goal);
+      };
+      const refreshMinimap = () => {
+        const home = homeVillage(ctx);
+        ui.setMinimap(
+          '/assets/images/lore/overview-map.jpg',
+          villages.map((v) => ({ fx: v.fx, fy: v.fy, home: home && home.tribe.id === v.tribe.id, shadow: v.tribe.charter_type === 'shadow', visited: progress.visited.has(v.tribe.id) })),
+          () => ctx.openMap(false)
+        );
+      };
+      refreshMinimap();
+
       // The card about the player.
       ctx.openProfile = async () => {
         if (ui.isOpen()) return;
@@ -484,9 +614,17 @@ export function startPlay(container, content, { state, save }) {
         const openQuests = ctx.questLog().length;
         const shieldOf = (ctx.world && ctx.world.shields) || {};
         const ownShield = (content.mine || []).length ? Math.max(...content.mine.map((id) => shieldOf[id] || 0)) : null;
-        const poison = ctx.world && !ctx.world.paused ? `<span class="play-poison">Poison <strong>${ctx.world.percent}%</strong></span>${ownShield === null ? '' : `<span class="play-poison">Shield <strong>${ownShield}</strong></span>`}` : '';
-        const xpPart = ctx.xp ? `<span>XP <strong>${ctx.xp.xp}</strong> · Rank <strong>${ctx.xp.rank.rank}</strong></span>` : '';
-        ui.setHud(`${picker}${poison}${xpPart}<button type="button" class="play-quests-btn" id="play-me">Me</button><button type="button" class="play-quests-btn" id="play-battle">Battle</button><button type="button" class="play-quests-btn" id="play-backpack">Backpack</button><button type="button" class="play-quests-btn" id="play-quests">Problems <strong>${openQuests}</strong></button><span>Villages visited <strong>${visited}/${villages.length}</strong></span><span>Villagers met <strong>${met}/${people.length}</strong></span>`);
+        const poison = ctx.world && !ctx.world.paused ? `<span class="play-poison" title="How much of the world the poison covers">☠ <strong>${ctx.world.percent}%</strong></span>${ownShield === null ? '' : `<span class="play-poison" title="The shield of your village">🛡 <strong>${ownShield}</strong></span>`}` : '';
+        const xpPart = ctx.xp ? `<span title="XP and rank">⭐ <strong>${ctx.xp.xp}</strong> XP · Rank <strong>${ctx.xp.rank.rank}</strong></span>` : '';
+        const bag = progress.bag();
+        const basket = `<span class="play-basket${bagTotal(bag) >= BAG_SIZE ? ' full' : ''}" title="Your basket: ${bagTotal(bag)} of ${BAG_SIZE}">🧺 ${RESOURCE_IDS.filter((id) => !RESOURCES[id].made || bag[id] > 0).map((id) => `<span title="${RESOURCES[id].name}">${RESOURCES[id].emoji}<strong>${bag[id] || 0}</strong></span>`).join(' ')}</span>`;
+        ui.setHud(
+          `<div class="hud-row">${picker}${xpPart}${poison}</div>
+           <div class="hud-row">${basket}<span class="hud-small" title="Villages visited and villagers met">🏘 <strong>${visited}/${villages.length}</strong> · 🧑 <strong>${met}/${people.length}</strong></span></div>
+           <div class="hud-row hud-buttons"><button type="button" class="play-quests-btn" id="play-map" title="The map (M)">🗺<span class="btn-label"> Map</span></button><button type="button" class="play-quests-btn" id="play-me" title="Me">🧍<span class="btn-label"> Me</span></button><button type="button" class="play-quests-btn" id="play-quests" title="Problems">📜<span class="btn-label"> Problems</span> <strong>${openQuests}</strong></button><button type="button" class="play-quests-btn" id="play-battle" title="Battle">⚔<span class="btn-label"> Battle</span></button><button type="button" class="play-quests-btn" id="play-backpack" title="Treasures">🎒<span class="btn-label"> Treasures</span></button></div>`
+        );
+        refreshMinimap();
+        if (!ctx.playerSpot && !ctx.inHouse) ctx.setGoal(currentGoal(ctx, null));
       };
 
       wrap.querySelector('#play-hud').addEventListener('change', (e) => {
@@ -518,6 +656,7 @@ export function startPlay(container, content, { state, save }) {
         if (e.target.closest('#play-battle')) ctx.openBattle();
         if (e.target.closest('#play-backpack')) ctx.openBackpack();
         if (e.target.closest('#play-me')) ctx.openProfile();
+        if (e.target.closest('#play-map')) ctx.openMap(false);
       });
 
       const Boot = class extends Phaser.Scene {
@@ -526,6 +665,12 @@ export function startPlay(container, content, { state, save }) {
         }
         preload() {
           this.load.image('map', '/assets/images/lore/overview-map.jpg');
+          preloadTerrain(this);
+          // A bar while the pictures load.
+          const bar = this.add.rectangle(480, 300, 4, 14, 0xffe28a).setOrigin(0, 0.5);
+          bar.x = 280;
+          this.add.text(480, 270, 'Loading the world…', { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#f2e9da' }).setOrigin(0.5);
+          this.load.on('progress', (v) => (bar.width = 400 * v));
           this.load.spritesheet('town', '/assets/game/town.png', { frameWidth: 16, frameHeight: 16 });
           this.load.spritesheet('heroes', '/assets/game/heroes.png', { frameWidth: 16, frameHeight: 16 });
           this.load.spritesheet('figures', figureSheetUrl(), { frameWidth: 16, frameHeight: 16 });
@@ -544,6 +689,22 @@ export function startPlay(container, content, { state, save }) {
         }
       };
 
+      // The first time: three short steps about the game.
+      if (!progress.welcomed()) {
+        setTimeout(() => {
+          if (stopped || ui.isOpen()) return;
+          const pic = (name, size = 120) => `<img src="/assets/world/${name}.webp" alt="" style="height:${size}px">`;
+          ui.openWelcome(
+            [
+              { art: pic('v3', 150), title: 'Welcome to the world of the tribes!', text: 'Every village in this world was made by a student in your class. Walk with the arrow keys or W A S D, or tap where you want to go.' },
+              { art: `${pic('r_wood', 70)}${pic('r_stone', 70)}${pic('r_berries', 70)}${pic('r_crystal', 70)}`, title: 'Build your village', text: 'Walk over wood 🪵, stone 🪨, food 🍓 and crystals 💎 to put them in your basket. Take the basket home and give it to your village. Then your village grows: from a camp to a great town!' },
+              { art: `${pic('waystone', 110)}${pic('chest', 80)}`, title: 'Explore and play', text: 'Follow the yellow arrow to your goal. Press M for the map, and use the waystones to travel fast. Visit the villages, talk to the villagers, help them with their problems and play the minigames.' },
+            ],
+            () => progress.setWelcomed()
+          );
+        }, 700);
+      }
+
       // News from other villages: told once, the first time the player comes in after it.
       setTimeout(() => {
         if (stopped || ui.isOpen()) return;
@@ -554,6 +715,9 @@ export function startPlay(container, content, { state, save }) {
       }, 1800);
 
       container.querySelector('.play-loading')?.remove();
+      // Fetch the world at once, so the village level and its needs are right even
+      // before the student walks out of the first village.
+      ctx.reloadWorld();
       game = new Phaser.Game({
         type: Phaser.AUTO,
         parent: 'play-canvas',
@@ -563,7 +727,7 @@ export function startPlay(container, content, { state, save }) {
         pixelArt: true,
         roundPixels: true,
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-        scene: [Boot, createWorldScene(Phaser, ctx), createVillageScene(Phaser, ctx)],
+        scene: [Boot, createWorldScene(Phaser, ctx), createVillageScene(Phaser, ctx), createHouseScene(Phaser, ctx)],
       });
       // A handle for testing in a browser (the game is not reachable from outside otherwise).
       container.querySelector('#play-canvas').__game = game;

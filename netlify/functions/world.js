@@ -4,6 +4,7 @@ const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
 const world = require('./_lib/world');
 const { residentVillageIds } = require('./_lib/residents');
 const landclaims = require('./_lib/landclaims');
+const building = require('./_lib/building');
 
 // The shared world for the game: where the poison is (to draw on the map), and
 // cleaning around a village when a student solves a problem. It needs a login.
@@ -32,7 +33,9 @@ exports.handler = withSessionRenewal(async (event) => {
       const state = await world.loadState(supabase);
       await landclaims.settleAll(supabase);
       const land = await world.loadTerritory(supabase, state);
-      return json(200, { poison: state.poison, territory: world.territoryView(land), ...world.summary(state) });
+      const { data: rows, error: rowsError } = await supabase.from('progress').select('flags');
+      if (rowsError) throw new Error(rowsError.message);
+      return json(200, { poison: state.poison, territory: world.territoryView(land), villages: building.villagesView(rows), ...world.summary(state) });
     }
     if (event.httpMethod === 'POST') {
       let body;
@@ -47,6 +50,28 @@ exports.handler = withSessionRenewal(async (event) => {
       }
       if (body.action === 'task-submit') {
         return json(200, await world.submitTask(supabase, user, body));
+      }
+      // A student gives what they gathered to a village they live in.
+      if (body.action === 'deliver') {
+        const tribeId = String(body.tribe_id || '');
+        const { data: approved, error } = await supabase.from('tribes').select('id').eq('status', 'approved');
+        if (error) throw new Error(error.message);
+        const mine = await residentVillageIds(supabase, user, new Set(approved.map((t) => t.id)));
+        if (!mine.includes(tribeId)) return json(404, { ok: false, error: 'You can only give things to a village you live in.' });
+        const { data: row, error: readError } = await supabase.from('progress').select('flags').eq('feide_id', user).maybeSingle();
+        if (readError) throw new Error(readError.message);
+        const flags = (row && row.flags) || {};
+        const result = building.deliver(flags.server, tribeId, body.items, new Date());
+        if (!result.ok) return json(200, result);
+        const next = { ...flags, server: result.server };
+        const write = row
+          ? await supabase.from('progress').update({ flags: next }).eq('feide_id', user)
+          : await supabase.from('progress').insert({ feide_id: user, flags: next, visited_tribes: [] });
+        if (write.error) throw new Error(write.error.message);
+        const { data: rows, error: rowsError } = await supabase.from('progress').select('flags');
+        if (rowsError) throw new Error(rowsError.message);
+        const village = building.villagesView(rows)[tribeId] || { stock: {}, ...building.levelOf({}) };
+        return json(200, { ok: true, given: result.given, village });
       }
       if (body.action === 'claim-preview' || body.action === 'claim') {
         const tribeId = String(body.tribe_id || '');
