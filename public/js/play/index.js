@@ -187,7 +187,7 @@ export function startPlay(container, content, { state, save }) {
   container.innerHTML = `
     <div class="play">
       <div class="play-wrap" id="play-wrap"><div id="play-canvas"><p class="muted play-loading">Loading the world…</p></div><button type="button" class="play-fs" id="play-fs" title="Fullscreen (F)" aria-label="Fullscreen" hidden>⛶</button></div>
-      <p class="muted play-help">${isTouchDevice() ? 'On an iPad or phone: pull the joystick in the bottom left corner to walk, and press the round E button in the bottom right corner to talk, read or use things. You can also tap where you want to go. Press ⛶ to fill the screen. Tip: in Safari, choose Share and then Add to Home Screen, and the game opens like an app. ' : ''}Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
+      <p class="muted play-help">${isTouchDevice() ? 'On an iPad or phone: pull the joystick in the bottom left corner to walk, and press the round E button in the bottom right corner to talk, read or use things. You can also tap where you want to go. Press ⛶ to fill the screen. Tip: in Safari, choose Share and then Add to Home Screen, and the game opens like an app. ' : ''}Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village so it grows: walk onto your village out in the world and press «Give everything in my basket», or go to the storehouse (🧺) inside your village. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
     </div>`;
 
   // Fullscreen for the game (the whole play area, with the windows on top of it): the
@@ -419,9 +419,10 @@ export function startPlay(container, content, { state, save }) {
             const bag = progress.bag();
             const stars = '★'.repeat(v.level) + '☆'.repeat(5 - v.level);
             return `<h3>🏠 Your village · ${stars} ${escapeHtml(v.name || '')}</h3>
+              ${bagTotal(bag) ? '<p class="give-hint">👇 Press the big button to give your basket. Then your village grows!</p>' : ''}
               ${v.next ? `<p class="muted">To become a ${escapeHtml(v.next.name)}, the village needs:</p><ul class="home-needs">${bars}</ul>` : '<p>Your village is as big as it can be. Well done, all of you!</p>'}
               ${message ? `<p class="home-message">${escapeHtml(message)}</p>` : ''}
-              <div class="play-actions">${bagTotal(bag) ? `<button class="choice-btn" data-give>Give my basket: ${escapeHtml(bagText(bag))}</button>` : '<span class="muted">Your basket is empty. Gather 🪵 🪨 🍓 💎 out in the world and bring it here.</span>'}</div>`;
+              <div class="play-actions">${bagTotal(bag) ? `<button class="choice-btn give-btn" data-give>🧺 Give everything in my basket: ${escapeHtml(bagText(bag))}</button>` : '<span class="muted">Your basket is empty. Gather 🪵 🪨 🍓 💎 out in the world and bring it here.</span>'}</div>`;
           },
           give: async () => {
             const bag = progress.bag();
@@ -774,6 +775,8 @@ export function startPlay(container, content, { state, save }) {
       main?.classList.remove('wide');
       progress?.flush();
       stopTouch?.();
+      // The student left the game: the others stop seeing them at once.
+      presenceBeat(null).catch(() => {});
       ui?.destroy();
       game?.destroy(true);
       game = null;

@@ -170,7 +170,7 @@ export function createVillageScene(Phaser, ctx) {
           open: () => {
             this.leaving = true;
             this.cameras.main.fadeOut(250, 0, 0, 0);
-            this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('House', { tribeId: tribe.id }));
+            this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('House', { tribeId: tribe.id, door: { fx: doorX / this.worldW, fy: doorY / this.worldH } }));
           },
         });
       }
@@ -201,6 +201,29 @@ export function createVillageScene(Phaser, ctx) {
         open: () => ctx.ui.openBoard(tribe, mediaOfTribe(ctx.content, tribe.id), () => this.unlock(), councilView(ctx.content, tribe.id)),
       });
       mark(signTile.x, signTile.y, 2, 1);
+
+      // The storehouse of the own village, by the way in: give the basket here.
+      if (home && home.tribe.id === tribe.id && !shadow && ctx.homePanel) {
+        const sx = 13.5 * T;
+        const sy = 13 * T;
+        const chest = this.add.image(sx, sy, 'd_chest').setOrigin(0.5, 0.9).setDepth(2 + sy / 1000);
+        chest.setScale(64 / Math.max(chest.width, chest.height));
+        const storeLabel = this.add
+          .text(sx, sy - 66, '🧺 Give your basket here', { fontFamily: 'system-ui, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#fff7df', stroke: '#1b1712', strokeThickness: 5 })
+          .setOrigin(0.5, 1)
+          .setDepth(8);
+        this.tweens.add({ targets: storeLabel, y: storeLabel.y - 5, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.blocks.push({ x: sx - T * 0.4, y: sy - T * 0.35, w: T * 0.8, h: T * 0.35 });
+        mark(13, 12, 1, 1);
+        this.interactives.push({
+          kind: 'store',
+          x: sx,
+          y: sy + 4,
+          hint: '🧺 The storehouse: give your basket to the village (E or click here)',
+          sprite: chest,
+          open: () => ctx.ui.openStore(tribe, ctx.homePanel(tribe.id), () => this.unlock()),
+        });
+      }
 
       // Trees along the edges and between the houses.
       const treeCount = biome.trees;
@@ -498,7 +521,9 @@ export function createVillageScene(Phaser, ctx) {
         stopped = true;
         clearInterval(timer);
         ctx.ui.setCouncilBar(null);
-        ctxp.beat(null);
+        // No 'left' here: the next scene tells where the student is (the world, or the
+        // house in this village). A 'left' sent now could arrive after that and hide
+        // the student from the others. When the game closes, index.js says 'left'.
       });
     }
 

@@ -13,7 +13,7 @@ const { validFigure } = require('./figures');
 const testbot = require('./testbot');
 
 const FRESH_MS = 30 * 1000;
-const WORLD_FRESH_MS = 10 * 1000; // someone on the map who has not been heard from for ten seconds has gone
+const WORLD_FRESH_MS = 15 * 1000; // someone on the map who has not been heard from for 15 seconds has gone (a slow iPad or a slow answer must not hide them)
 const SESSION_MS = 40 * 60 * 1000; // as long as the villagers can vote on a proposal
 
 // tribeId null: the student left the villages.

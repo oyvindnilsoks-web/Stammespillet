@@ -71,6 +71,20 @@ export function createUi(wrap) {
     if (e.target === overlay) close();
   });
 
+  // The button that gives the basket to the own village (at the gate and the storehouse).
+  const wireGive = (home) => {
+    const btn = overlay.querySelector('[data-give]');
+    btn?.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Giving…';
+      const message = await home.give();
+      const panel = overlay.querySelector('#home-panel');
+      if (!panel) return;
+      panel.innerHTML = home.html(message);
+      wireGive(home);
+    });
+  };
+
   return {
     isOpen: () => !overlay.hidden,
     // Does what the button at the bottom says (the action button on a touch screen).
@@ -239,6 +253,16 @@ export function createUi(wrap) {
 
     // Walking onto a village on the map: a short introduction and the choice to
     // go in. A village the player's own is at war with stays closed.
+    // The storehouse inside the own village: the same as at the gate, without going in.
+    openStore(tribe, home, closed) {
+      show(
+        `<div class="play-window-head"><div><h2>🧺 The storehouse of ${escapeHtml(tribe.name)}</h2><p class="muted">Give what is in your basket, and the village grows.</p></div><button class="small-btn" data-close>Close</button></div>
+         ${home ? `<div class="home-panel" id="home-panel">${home.html()}</div>` : ''}`,
+        closed
+      );
+      if (home) wireGive(home);
+    },
+
     openVillageGate(tribe, shieldUrl, summary, villagers, enemy, enter, closed, home = null) {
       show(
         `<div class="play-window-head">
@@ -246,8 +270,8 @@ export function createUi(wrap) {
            <div><h2>${escapeHtml(tribe.name)}</h2><p class="muted">${villagers} ${villagers === 1 ? 'villager' : 'villagers'} to meet</p></div>
          </div>
          ${enemy ? '<p class="play-closed">⚔ Your village is at war with this village. The gate is closed and you cannot go in.</p>' : ''}
-         ${summary ? `<div class="play-answer"><p class="play-text">${text(summary)}</p></div>` : ''}
          ${home ? `<div class="home-panel" id="home-panel">${home.html()}</div>` : ''}
+         ${summary ? `<div class="play-answer"><p class="play-text">${text(summary)}</p></div>` : ''}
          <div class="play-actions">
            ${enemy ? '' : '<button class="choice-btn" data-enter>Go in</button>'}
            <button class="small-btn" data-close>${enemy ? 'Turn back' : 'Stay outside'}</button>
@@ -256,19 +280,7 @@ export function createUi(wrap) {
       );
       if (tribe.charter_type === 'shadow') overlay.firstElementChild.classList.add('dark');
       // The own village: give what is in the basket.
-      const wireHome = () => {
-        const btn = overlay.querySelector('[data-give]');
-        btn?.addEventListener('click', async () => {
-          btn.disabled = true;
-          btn.textContent = 'Giving…';
-          const message = await home.give();
-          const panel = overlay.querySelector('#home-panel');
-          if (!panel) return;
-          panel.innerHTML = home.html(message);
-          wireHome();
-        });
-      };
-      if (home) wireHome();
+      if (home) wireGive(home);
       overlay.querySelector('[data-enter]')?.addEventListener('click', () => {
         onClose = null;
         close();

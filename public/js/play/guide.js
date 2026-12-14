@@ -57,8 +57,8 @@ export function currentGoal(ctx, scene) {
     }
   }
 
-  if (home && bagTotal(bag) >= Math.min(BRING_HOME_AT, bagCapacity)) {
-    return { icon: '🏠', text: `Your basket is ${bagTotal(bag) >= bagCapacity() ? 'full' : 'heavy'}! Take it home to ${home.tribe.name} and give it to the village.`, short: home.tribe.name, ...at(home) };
+  if (home && bagTotal(bag) >= Math.min(BRING_HOME_AT, bagCapacity())) {
+    return { icon: '🏠', text: `Your basket is ${bagTotal(bag) >= bagCapacity() ? 'full' : 'heavy'}! Walk to ${home.tribe.name} and press «Give everything in my basket», or use the storehouse 🧺 inside.`, short: home.tribe.name, ...at(home) };
   }
 
   // A thing found for a villager: take it back.
