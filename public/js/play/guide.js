@@ -1,5 +1,5 @@
 import { allQuests, ownVillagers } from './data.js';
-import { RESOURCES, RESOURCE_IDS, WORKSHOPS, bagTotal, bagHas, itemsText, BAG_SIZE } from './resources.js';
+import { RESOURCES, RESOURCE_IDS, WORKSHOPS, bagTotal, bagHas, itemsText, bagCapacity } from './resources.js';
 
 // The goal: one thing at a time, so the game is easy to follow. It is shown in
 // the corner, and an arrow on the screen points the way. The order: take a full
@@ -57,8 +57,8 @@ export function currentGoal(ctx, scene) {
     }
   }
 
-  if (home && bagTotal(bag) >= Math.min(BRING_HOME_AT, BAG_SIZE)) {
-    return { icon: '🏠', text: `Your basket is ${bagTotal(bag) >= BAG_SIZE ? 'full' : 'heavy'}! Take it home to ${home.tribe.name} and give it to the village.`, short: home.tribe.name, ...at(home) };
+  if (home && bagTotal(bag) >= Math.min(BRING_HOME_AT, bagCapacity)) {
+    return { icon: '🏠', text: `Your basket is ${bagTotal(bag) >= bagCapacity() ? 'full' : 'heavy'}! Take it home to ${home.tribe.name} and give it to the village.`, short: home.tribe.name, ...at(home) };
   }
 
   // A thing found for a villager: take it back.

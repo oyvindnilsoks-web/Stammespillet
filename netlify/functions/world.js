@@ -5,6 +5,7 @@ const world = require('./_lib/world');
 const { residentVillageIds } = require('./_lib/residents');
 const landclaims = require('./_lib/landclaims');
 const building = require('./_lib/building');
+const economy = require('./_lib/economy');
 
 // The shared world for the game: where the poison is (to draw on the map), and
 // cleaning around a village when a student solves a problem. It needs a login.
@@ -33,9 +34,13 @@ exports.handler = withSessionRenewal(async (event) => {
       const state = await world.loadState(supabase);
       await landclaims.settleAll(supabase);
       const land = await world.loadTerritory(supabase, state);
-      const { data: rows, error: rowsError } = await supabase.from('progress').select('flags');
+      const { data: rows, error: rowsError } = await supabase.from('progress').select('feide_id, flags');
       if (rowsError) throw new Error(rowsError.message);
-      return json(200, { poison: state.poison, territory: world.territoryView(land), villages: building.villagesView(rows), ...world.summary(state) });
+      // The economy: prices and interest for everyone, and the student's own money.
+      const econState = economy.worldState(rows);
+      const mine = rows.find((r) => r.feide_id === user);
+      const econ = { market: economy.marketView(econState), wallet: economy.walletView(mine && mine.flags && mine.flags.server && mine.flags.server.econ, econState) };
+      return json(200, { poison: state.poison, territory: world.territoryView(land), villages: building.villagesView(rows), economy: econ, ...world.summary(state) });
     }
     if (event.httpMethod === 'POST') {
       let body;
@@ -72,6 +77,23 @@ exports.handler = withSessionRenewal(async (event) => {
         if (rowsError) throw new Error(rowsError.message);
         const village = building.villagesView(rows)[tribeId] || { stock: {}, ...building.levelOf({}) };
         return json(200, { ok: true, given: result.given, village });
+      }
+      // The World Bank and the market stalls: sell, buy, save, borrow, pay back.
+      if (body.action === 'econ') {
+        const { data: rows, error: rowsError } = await supabase.from('progress').select('feide_id, flags');
+        if (rowsError) throw new Error(rowsError.message);
+        const econState = economy.worldState(rows);
+        const row = rows.find((r) => r.feide_id === user);
+        const flags = (row && row.flags) || {};
+        const result = economy.act(flags.server, body, econState, new Date());
+        if (!result.ok) return json(200, result);
+        const next = { ...flags, server: result.server };
+        const write = row
+          ? await supabase.from('progress').update({ flags: next }).eq('feide_id', user)
+          : await supabase.from('progress').insert({ feide_id: user, flags: next, visited_tribes: [] });
+        if (write.error) throw new Error(write.error.message);
+        const { server, ...done } = result;
+        return json(200, { ...done, wallet: economy.walletView(server.econ, econState), market: economy.marketView(econState) });
       }
       if (body.action === 'claim-preview' || body.action === 'claim') {
         const tribeId = String(body.tribe_id || '');

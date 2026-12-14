@@ -493,3 +493,17 @@ export async function removeDraft(kind, refId) {
     return false;
   }
 }
+
+// The World Bank and the market stalls. body: { op: 'sell' | 'buy' | 'deposit'
+// | 'withdraw' | 'borrow' | 'repay', items, item, amount }.
+export async function economyAction(body) {
+  const res = await fetch('/api/world', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'econ', ...body }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && !data.error) throw new Error('The bank is closed right now. Try again soon.');
+  return data;
+}

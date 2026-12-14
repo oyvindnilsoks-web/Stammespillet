@@ -9,8 +9,9 @@ import { mappedVillages, villagersOf, ownVillagers, playerLook, allQuests, notic
 import { createWorldScene } from './world.js';
 import { createVillageScene } from './village.js';
 import { createHouseScene } from './house.js';
+import { openMarket, openBank } from './market.js';
 import { preloadTerrain } from './terrain.js';
-import { RESOURCES, RESOURCE_IDS, bagTotal, bagText, BAG_SIZE, REGROW_MS } from './resources.js';
+import { RESOURCES, RESOURCE_IDS, bagTotal, bagText, bagCapacity, setBagCapacity, REGROW_MS } from './resources.js';
 import { homeVillage, currentGoal } from './guide.js';
 
 // The 2D game: walk around the world map, go into the villages the students
@@ -184,7 +185,7 @@ export function startPlay(container, content, { state, save }) {
   container.innerHTML = `
     <div class="play">
       <div class="play-wrap" id="play-wrap"><div id="play-canvas"><p class="muted play-loading">Loading the world…</p></div><button type="button" class="play-fs" id="play-fs" title="Fullscreen (F)" aria-label="Fullscreen" hidden>⛶</button></div>
-      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice.</p>
+      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
     </div>`;
 
   // Fullscreen for the game (the whole play area, with the windows on top of it): the
@@ -224,11 +225,19 @@ export function startPlay(container, content, { state, save }) {
       ctx.world = null;
       // The council leader took land: show the new borders at once.
       listen('land-changed', () => ctx.reloadWorld?.());
+      ctx.economy = null;
+      ctx.openMarket = () => openMarket(ctx);
+      ctx.openBank = () => openBank(ctx);
       ctx.reloadWorld = async () => {
         try {
           ctx.world = await loadWorld();
         } catch {
           return;
+        }
+        // Money, prices and what the student has bought (the bigger basket).
+        if (ctx.world.economy) {
+          ctx.economy = ctx.world.economy;
+          setBagCapacity(ctx.economy.wallet && ctx.economy.wallet.items);
         }
         ctx.onWorld?.();
         ctx.refreshHud();
@@ -617,10 +626,10 @@ export function startPlay(container, content, { state, save }) {
         const poison = ctx.world && !ctx.world.paused ? `<span class="play-poison" title="How much of the world the poison covers">☠ <strong>${ctx.world.percent}%</strong></span>${ownShield === null ? '' : `<span class="play-poison" title="The shield of your village">🛡 <strong>${ownShield}</strong></span>`}` : '';
         const xpPart = ctx.xp ? `<span title="XP and rank">⭐ <strong>${ctx.xp.xp}</strong> XP · Rank <strong>${ctx.xp.rank.rank}</strong></span>` : '';
         const bag = progress.bag();
-        const basket = `<span class="play-basket${bagTotal(bag) >= BAG_SIZE ? ' full' : ''}" title="Your basket: ${bagTotal(bag)} of ${BAG_SIZE}">🧺 ${RESOURCE_IDS.filter((id) => !RESOURCES[id].made || bag[id] > 0).map((id) => `<span title="${RESOURCES[id].name}">${RESOURCES[id].emoji}<strong>${bag[id] || 0}</strong></span>`).join(' ')}</span>`;
+        const basket = `<span class="play-basket${bagTotal(bag) >= bagCapacity() ? ' full' : ''}" title="Your basket: ${bagTotal(bag)} of ${bagCapacity()}">🧺 ${RESOURCE_IDS.filter((id) => !RESOURCES[id].made || bag[id] > 0).map((id) => `<span title="${RESOURCES[id].name}">${RESOURCES[id].emoji}<strong>${bag[id] || 0}</strong></span>`).join(' ')}</span>`;
         ui.setHud(
           `<div class="hud-row">${picker}${xpPart}${poison}</div>
-           <div class="hud-row">${basket}<span class="hud-small" title="Villages visited and villagers met">🏘 <strong>${visited}/${villages.length}</strong> · 🧑 <strong>${met}/${people.length}</strong></span></div>
+           <div class="hud-row">${ctx.economy ? `<span class="play-coins" title="Your coins">🪙 <strong>${ctx.economy.wallet.coins}</strong></span>` : ''}${basket}<span class="hud-small" title="Villages visited and villagers met">🏘 <strong>${visited}/${villages.length}</strong> · 🧑 <strong>${met}/${people.length}</strong></span></div>
            <div class="hud-row hud-buttons"><button type="button" class="play-quests-btn" id="play-map" title="The map (M)">🗺<span class="btn-label"> Map</span></button><button type="button" class="play-quests-btn" id="play-me" title="Me">🧍<span class="btn-label"> Me</span></button><button type="button" class="play-quests-btn" id="play-quests" title="Problems">📜<span class="btn-label"> Problems</span> <strong>${openQuests}</strong></button><button type="button" class="play-quests-btn" id="play-battle" title="Battle">⚔<span class="btn-label"> Battle</span></button><button type="button" class="play-quests-btn" id="play-backpack" title="Treasures">🎒<span class="btn-label"> Treasures</span></button></div>`
         );
         refreshMinimap();

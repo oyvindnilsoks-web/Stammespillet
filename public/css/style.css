@@ -1006,3 +1006,25 @@ main.wide { max-width: 1000px; }
 .picker-art { display: grid; place-items: center; height: 4.5rem; }
 .picker-art img { max-height: 4.5rem; max-width: 6rem; }
 .picker-swatch { width: 3.6rem; height: 3.6rem; border-radius: 8px; border: 2px solid #1b1712; display: block; }
+
+/* The market and the World Bank. */
+.play-coins { font-weight: bold; color: #ffe08a; }
+.econ-wallet { margin: 0.2rem 0; font-size: 1.1rem; }
+.econ-news { margin: 0.3rem 0 0.5rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: rgba(255, 224, 138, 0.1); font-size: 0.9rem; }
+.econ-tabs { display: flex; gap: 0.4rem; }
+.econ-tabs .on { background: #e0a84f; color: #1b1712; }
+.econ-list { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; }
+.econ-list li, .econ-row { display: grid; grid-template-columns: 1fr auto auto; gap: 0.6rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid rgba(242, 233, 218, 0.12); }
+.econ-row { grid-template-columns: 1fr auto; }
+.econ-list small { display: block; color: #cdbfa8; font-size: 0.78rem; }
+.econ-price { font-weight: bold; color: #ffe08a; white-space: nowrap; }
+.econ-btns { display: flex; gap: 0.3rem; flex-wrap: wrap; justify-content: flex-end; }
+.econ-btns em { color: #8fd18f; font-style: normal; }
+.econ-btns [aria-disabled="true"] { opacity: 0.5; }
+.econ-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0.4rem 0; }
+.econ-cards div { padding: 0.5rem; border-radius: 10px; background: rgba(255, 255, 255, 0.06); text-align: center; }
+.econ-cards small { display: block; color: #cdbfa8; font-size: 0.75rem; }
+.econ-cards strong { font-size: 1.3rem; }
+.econ-cards .owe strong { color: #ffb0a0; }
+.econ-how { margin-top: 0.6rem; font-size: 0.9rem; }
+@media (max-width: 560px) { .econ-cards { grid-template-columns: 1fr; } .econ-list li { grid-template-columns: 1fr auto; } .econ-list .econ-btns { grid-column: 1 / -1; } }

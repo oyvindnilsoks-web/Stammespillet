@@ -64,7 +64,15 @@ const NODES = [
   { kind: 'crystal', key: 'r_crystal', ground: ['mountain'], count: 26, gives: 1 },
 ];
 
-export const BAG_SIZE = 40; // the basket holds this many things
+export const BAG_SIZE = 40; // the basket holds this many things, more with a bigger one from the market
+let capacity = BAG_SIZE;
+export function bagCapacity() {
+  return capacity;
+}
+// From what the student has bought: { basket1: 1, basket2: 1 }.
+export function setBagCapacity(items) {
+  capacity = items && items.basket2 ? 80 : items && items.basket1 ? 60 : BAG_SIZE;
+}
 export const REGROW_MS = 4 * 60 * 1000; // a place gives again after four minutes
 
 // Where the gathering places are: the same for every player, decided from the map.
@@ -98,7 +106,7 @@ export function bagTotal(bag) {
 
 // Adds what a place gives, as much as there is room for. Returns how many were taken.
 export function addToBag(bag, kind, amount) {
-  const room = Math.max(0, BAG_SIZE - bagTotal(bag));
+  const room = Math.max(0, capacity - bagTotal(bag));
   const n = Math.min(room, amount);
   if (n > 0) bag[kind] = (bag[kind] || 0) + n;
   return n;
