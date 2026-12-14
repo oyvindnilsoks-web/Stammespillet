@@ -621,7 +621,7 @@ function render() {
 
   app.innerHTML = `
     <p id="admin-flash" class="admin-flash" hidden></p>
-    <div class="filter-row">${chips}</div>
+    <div class="filter-row">${chips}${view === 'villages' ? '<button class="small-btn new-village-btn" data-new-village>+ New village</button>' : ''}</div>
     <div class="admin-layout">
       <ul class="admin-list">${list}</ul>
       <div class="admin-detail" id="admin-detail">
@@ -641,6 +641,12 @@ function render() {
       render();
     })
   );
+
+  app.querySelector('[data-new-village]')?.addEventListener('click', () => {
+    selectedId = null;
+    render();
+    renderNewVillage();
+  });
 
   if (selectedId) {
     const record = all.find((r) => r.id === selectedId);
@@ -825,6 +831,65 @@ function wireMedia(owner, saveMainImage) {
   detail.querySelectorAll('[data-main-image]').forEach((btn) =>
     btn.addEventListener('click', () => run(() => saveMainImage(btn.dataset.mainImage), 'Main image updated'))
   );
+}
+
+// A village the teacher makes, for example one for each classroom. It is
+// approved at once, so the students can choose it for their villager.
+function renderNewVillage() {
+  document.getElementById('admin-detail').innerHTML = `
+    <div class="detail-head">
+      <h2>New village</h2>
+      <p class="muted">Make a village the students can move into, for example one for each classroom (Rom 11, Rom 12). It is approved at once. The students choose it when they make their villager.</p>
+    </div>
+    <form id="new-village-form" class="admin-form">
+      <label>Name <input name="name" maxlength="60" required placeholder="Rom 11"></label>
+      <label>Resource (optional) <input name="resource" maxlength="300" placeholder="Fish, wood, stone…"></label>
+      <div class="charter-field">
+        <span class="field-label">Map position (click the map)</span>
+        <div class="map-picker admin-map" id="new-village-map">
+          <img src="${MAP_IMAGE}" alt="Map" draggable="false">
+          ${data.villages
+            .filter((o) => o.status === 'approved' && Number.isFinite((o.territory || {}).map_x))
+            .map((o) => `<div class="map-marker other" title="${h(o.name)}" style="left:${Number(o.territory.map_x)}%;top:${Number(o.territory.map_y)}%"></div>`)
+            .join('')}
+          <div class="map-marker" id="new-village-marker" hidden></div>
+        </div>
+        <p class="muted">The small grey dots are the villages that are there already. Leave some space between them.</p>
+        <input type="hidden" name="map_x" value="">
+        <input type="hidden" name="map_y" value="">
+      </div>
+      <button type="submit" class="choice-btn">Make the village</button>
+    </form>`;
+  const formEl = document.getElementById('new-village-form');
+  const mapEl = document.getElementById('new-village-map');
+  mapEl.addEventListener('click', (e) => {
+    const rect = mapEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 10000) / 100;
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 10000) / 100;
+    formEl.map_x.value = x;
+    formEl.map_y.value = y;
+    const marker = document.getElementById('new-village-marker');
+    marker.style.left = `${x}%`;
+    marker.style.top = `${y}%`;
+    marker.hidden = false;
+  });
+  formEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!formEl.map_x.value) {
+      flash('Click the map where the village is.', true);
+      return;
+    }
+    const fields = { name: formEl.name.value, resource: formEl.resource.value, map_x: formEl.map_x.value, map_y: formEl.map_y.value };
+    try {
+      const { id } = await api('POST', { action: 'create-village', fields });
+      selectedId = id;
+      await reload();
+      flash(`${fields.name} is ready. The students can choose it now.`);
+    } catch (err) {
+      flash(err.message, true);
+    }
+  });
 }
 
 function renderVillageDetail(v) {

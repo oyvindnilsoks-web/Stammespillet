@@ -16,7 +16,7 @@ const STUDENT = `
   <li><h4>Bli med i gruppa <span class="tag">De andre</span></h4>
     <p>Skriv gruppekoden (seks bokstaver og tall) under <strong>Bli med i gruppa</strong> og trykk <span class="k">Bli med</span>. Da er du med i landsbyen.</p></li>
   <li><h4>Skriv inn innbyggeren din <span class="tag">Alle</span></h4>
-    <p>Trykk fanen <span class="k">Min innbygger</span>, velg landsbyen din, skriv navn, alder og jobb, og velg pronomen (he, she eller it). Trykk på ord som passer: tre egenskaper, det innbyggeren elsker og det den er redd for. Velg et kjæledyr og en av de 60 figurene, og skriv gjerne noe innbyggeren ofte sier. Trykk <span class="k">Send til læreren</span>. Du kan bare lage <strong>én</strong> innbygger, men du kan <strong>endre den når som helst</strong>: ordene, kjæledyret og figuren gjelder med en gang, og ny tekst venter på læreren.</p></li>
+    <p>Trykk fanen <span class="k">Min innbygger</span>. Skjemaet går <strong>steg for steg</strong>: trykk på landsbyen din, skriv navnet og velg han, hun eller den. Trykk på figuren du vil være, tre ord som passer, det innbyggeren elsker og er redd for, og et kjæledyr. Til slutt ser du kortet til innbyggeren din. Ser det riktig ut, trykker du <span class="k">Send til læreren</span>. Vil du skrive mer (samtaler og tegning), trykker du <span class="k">Skriv mer</span> eller <span class="k">Vis hele skjemaet</span>. Du kan bare lage <strong>én</strong> innbygger, men du kan <strong>endre den når som helst</strong>: ordene, kjæledyret og figuren gjelder med en gang, og ny tekst venter på læreren.</p></li>
   <li><h4>Se om læreren har godkjent</h4>
     <p>Under <strong>Mine innsendinger</strong> ser du <em>Venter på læreren</em>, <em>Godkjent</em> eller <em>Ikke godkjent</em>. Du kan trykke <span class="k">Rediger</span> så lenge den venter. Når den er godkjent, er den med i spillet. Bilder kan du legge til på landsbyen og innbyggeren når som helst.</p></li>
   <li><h4>Teksten din blir lagret</h4>
@@ -68,6 +68,7 @@ const TEACHER = `
 <h3>Slik går det til</h3>
 <ol class="help-steps">
   <li><h4>Elevene skriver på Bidra</h4>
+    <p>Vil du at en hel klasse skal flytte inn i en ferdig landsby (for eksempel <strong>Rom 11</strong> og <strong>Rom 12</strong>), lager du den i admin: <span class="k">Villages</span> → <span class="k">+ New village</span>, skriv navnet og klikk på kartet. Den er godkjent med en gang, og elevene velger den når de lager innbyggeren sin. De trenger ikke gruppekode.</p>
     <p>De logger inn med Feide. Én i gruppa starter landsbyen (vanlig eller skyggelandsby) og får en gruppekode. De andre blir med med koden. Hver elev lager <strong>én</strong> innbygger og er med i <strong>én</strong> landsby. De kan skrive på norsk, og teksten oversettes til engelsk med DeepL. Den norske originalteksten beholdes.</p></li>
   <li><h4>Du godkjenner</h4>
     <p>I admin ser du alle innsendinger. Godkjenner du en landsby eller innbygger, kommer den med i spillet. Elevene kan endre så lenge den venter. Bilder kan de legge til når som helst, også etter godkjenning, og de vises med en gang. Du kan slette bilder i admin. Du kan stenge og åpne for innsending.</p></li>
@@ -78,7 +79,7 @@ const TEACHER = `
 <h3>Det du styrer i admin</h3>
 <ul class="help-list">
   <li><strong>Endringer som venter:</strong> elevene kan endre innbyggeren sin når som helst. Ordene de trykker på, kjæledyret og figuren gjelder med en gang (det er ikke fritekst). Ny tekst i en godkjent innbygger venter på deg: Villagers viser hvor mange som venter, og i innbyggeren ser du «Changes waiting for you» med gammel og ny tekst side om side. Den gamle teksten står i spillet til du godkjenner.</li>
-  <li><strong>Villages og Villagers:</strong> godkjenn, avvis, rediger, slett, tildel eier og se pictures.</li>
+  <li><strong>Villages og Villagers:</strong> godkjenn, avvis, rediger, slett, tildel eier og se pictures. Med <span class="k">+ New village</span> lager du selv en landsby, for eksempel én for hvert klasserom.</li>
   <li><strong>Councils:</strong> se hva landsrådene har bestemt, og tøm et råd så elevene kan skrive det på nytt.</li>
   <li><strong>The poison:</strong> start, pause, steg nå, fart, skoletid (08:00 til 15:30 på skoledager) og hvor mange prosent av kartet som gir seier til de onde. <em>Reset</em> fjerner all gift. <em>Reset the land</em> setter alle landsbyer tilbake til bare hjemmeområdet og lukker åpne landkrav. Giften starter pauset.</li>
   <li><strong>Oppgavene</strong> som renser giften (gloser og regning): velg typer og endre ordlisten. Det følger med en ordliste på 100 ord for 1. til 7. trinn.</li>
@@ -170,6 +171,8 @@ const FEATURES = `
 <h3>✍️ Elevene skaper verden (Bidra)</h3>
 <ul class="help-list">
   <li><strong>Landsbyen:</strong> én i gruppa starter landsbyen og får en gruppekode, og de andre blir med. Dere skriver navn, historie, mat, klær, tradisjoner og hvor på kartet landsbyen ligger. Velg vanlig landsby eller skyggelandsby (de onde).</li>
+  <li><strong>Steg for steg:</strong> landsbyen og innbyggeren lages ett lite steg om gangen, med store knapper og et kort over innbyggeren til slutt. Hele skjemaet finnes fortsatt for dem som vil skrive mer.</li>
+  <li><strong>Landsby fra læreren:</strong> læreren kan lage en ferdig landsby (for eksempel Rom 11) som en klasse flytter inn i.</li>
   <li><strong>Innbyggeren:</strong> hver elev lager én innbygger med navn, alder, jobb, egenskaper, hva den elsker og er redd for, kjæledyr og en av 60 figurer. Innbyggeren kan endres når som helst.</li>
   <li><strong>Problemer:</strong> hver innbygger har et problem som andre elever kan løse i spillet.</li>
   <li><strong>Landsrådet:</strong> styreform, gud, lover, venner og fiender, valgt av elevene i landsbyen.</li>

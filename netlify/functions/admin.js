@@ -136,6 +136,40 @@ async function saveVillage(supabase, { id, fields = {} }) {
   return json(200, { ok: true });
 }
 
+// A village the teacher makes, for example one for each classroom ("Rom 11").
+// It is approved at once, so the students can choose it for their villager.
+async function createVillage(supabase, { fields = {} }) {
+  const name = str(fields.name, 60);
+  if (!name) return json(400, { error: 'Write a name for the village.' });
+  const mapX = num(fields.map_x);
+  const mapY = num(fields.map_y);
+  if (mapX === null || mapY === null || mapX < 0 || mapX > 100 || mapY < 0 || mapY > 100) {
+    return json(400, { error: 'Click the map where the village is.' });
+  }
+  const { data: same, error: sameErr } = await supabase.from('tribes').select('id').ilike('name', name).in('status', ['pending', 'approved']);
+  if (sameErr) return json(500, { error: sameErr.message });
+  if (same && same.length) return json(409, { error: `There is already a village called ${name}.` });
+
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'x';
+  const id = `tribe_${slug}-${crypto.randomBytes(3).toString('hex')}`;
+  const resource = str(fields.resource, 300);
+  const { error } = await supabase.from('tribes').insert({
+    id,
+    name,
+    status: 'approved',
+    charter_type: 'village',
+    charter: { name, ...(resource ? { main_resource: resource } : {}) },
+    resource,
+    culture: str(fields.culture, 2000),
+    relations: {},
+    territory: { region_name: '', map_x: mapX, map_y: mapY },
+    submitted_by: 'teacher',
+    source_lang: 'en',
+  });
+  if (error) return json(500, { error: error.message });
+  return json(200, { ok: true, id });
+}
+
 async function saveVillager(supabase, { id, fields = {} }) {
   const { error } = await supabase
     .from('characters')
@@ -509,6 +543,7 @@ async function setSetting(supabase, { key, value }) {
 
 const ACTIONS = {
   'save-village': saveVillage,
+  'create-village': createVillage,
   'save-villager': saveVillager,
   'set-status': setStatus,
   'set-owner': setOwner,
