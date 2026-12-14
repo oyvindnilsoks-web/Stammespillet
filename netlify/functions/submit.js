@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { parseCookies } = require('./_lib/cookies');
 const { verifySessionToken, SESSION_COOKIE, withSessionRenewal } = require('./_lib/session');
 const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
+const { ensureSeedVillages } = require('./_lib/seedVillages');
 const { translateToEnglish } = require('./_lib/translate');
 const villagerRules = require('./_lib/villager');
 const { validFigure } = require('./_lib/figures');
@@ -472,7 +473,10 @@ exports.handler = withSessionRenewal(async (event) => {
 
   const supabase = getSupabaseAdmin();
 
-  if (event.httpMethod === 'GET') return handleGet(supabase, user);
+  if (event.httpMethod === 'GET') {
+    await ensureSeedVillages(supabase);
+    return handleGet(supabase, user);
+  }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
 
   let body;
