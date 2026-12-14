@@ -42,7 +42,7 @@ eller filer i repoet.
 | `FEIDE_CLIENT_SECRET` | For Feide | Klienthemmelighet (en UUID) fra samme konfigurasjon |
 | `FEIDE_REDIRECT_URI` | For Feide | Må være lik «Redirect URI til etter innlogging» i portalen, f.eks. `https://stammespillet.netlify.app/api/auth/callback`. Opprinnelsen (domenet) brukes også som adresse etter utlogging |
 | `DEEPL_API_KEY` | For norsk skriving | DeepL-nøkkel. Nøkler som slutter på `:fx` bruker gratis-API. Uten nøkkel skjules språkvalget «Norsk» på Contribute-siden |
-| `ALLOW_NAME_LOGIN` | Nei | Sett til `false` når alle elever logger inn med Feide. Da vises ikke navneskjemaet, og `/api/auth/name-login` svarer 403. Ellers på |
+| `ALLOW_NAME_LOGIN` | Nei | Uten verdi: av når Feide er satt opp, ellers på. `true` slår den alltid på, `false` alltid av. Når den er av, vises ikke navneskjemaet, og `/api/auth/name-login` svarer 403 |
 | `ENABLE_DEV_LOGIN` | Nei (kun testing) | `true` åpner `/dev-login.html`. **Skal stå `false` i produksjon** (er satt til `false` siden 2026-10-12) |
 
 Nettleseren leser ikke databasen selv. All lesing og skriving går gjennom

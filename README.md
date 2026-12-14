@@ -213,13 +213,12 @@ vilkårlig test-id for å logge inn og teste hele løpet.
 Se [`SETUP.md`](SETUP.md) for full liste over miljøvariabler,
 `.env.example`, hvordan koble på ekte Feide, og deploy-kommandoer.
 
-## Passord for hele nettstedet
+## Innlogging
 
-Hele nettstedet (sider og `/api/*`) er stengt bak et felles passord som læreren gir
-elevene. Det sjekkes på serveren av Edge Function `netlify/edge-functions/passord.js`
-før noe annet lastes. Riktig passord gir en kake som varer et halvt år på enheten.
-Bare SHA-256 av passordet ligger i koden; bytt `PASSORD_SHA256` for å endre det
-(kommandoen står øverst i filen).
+Nettstedet har ikke noe felles passord. Elevene logger inn med Feide. Når Feide er satt
+opp (`FEIDE_ISSUER` og `FEIDE_CLIENT_ID`), er innlogging med bare navn slått av, siden
+den ikke beskytter noe (`ALLOW_NAME_LOGIN=true` slår den på likevel). Elevkoder
+(`ALLOW_CODE_LOGIN=true`) kan brukes ved siden av Feide. Se `netlify/functions/_lib/loginModes.js`.
 
 ## Deploy
 
