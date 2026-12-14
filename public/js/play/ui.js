@@ -558,6 +558,13 @@ export function createUi(wrap) {
     },
 
     // Something the player finds or hears: a title, who it is for, and the text.
+    // A window the caller fills and keeps up to date itself (the market and the
+    // bank). Returns the window element and a way to close it.
+    openCustom(html, closed) {
+      show(html, closed);
+      return { el: overlay.querySelector('.play-window'), close };
+    },
+
     // A window of cards to pick one from: furniture for the house, colours.
     // cards: [{ id, art (html), label, sub, disabled }]. onPick(id) can return
     // a message to show (and the window stays open), or nothing to close it.

@@ -8,3 +8,5 @@ World map: public/assets/images/lore/overview-map.jpg (made for this project).
 
 World art (ground textures, trees, rocks, resources, villages, waystones, chests):
 public/assets/world/*.webp, made for this project with an image model (fal.ai, nano-banana).
+Workshops, furniture, the World Bank, market stalls and shop items
+(w_*, f_*, b_*, i_*, r_planks/bricks/bread/tools): also made with fal.ai for this project.

@@ -30,6 +30,7 @@ const STUDENT = `
   <li><strong>Bygg landsbyen:</strong> Gå bort til trær, steiner, bærbusker, fisk og krystaller for å plukke dem. De havner i kurven din (plass til 40). Gå hjem til landsbyen din og trykk <span class="k">Give my basket</span> ved porten. Når landsbyen har fått nok, vokser den: fra leir til grend, landsby, by og storby (fem stjerner). Alle i landsbyen bygger sammen, og alle kan se hvor stor landsbyen er blitt.</li>
   <li><strong>Verkstedene:</strong> Rundt landsbyen står et sagbruk, et bakeri, en steinhugger og en smie. De åpner når landsbyen blir større. Gå bort til et verksted og trykk <span class="k">E</span> for å gjøre om tingene i kurven: ved blir til planker, mat blir til brød, stein blir til murstein, og planker og krystall blir til verktøy. Store landsbyer trenger slike ting for å vokse.</li>
   <li><strong>Ditt eget hus:</strong> Inne i landsbyen din står det <strong>🏠 You</strong> over huset ditt. Gå til døra og trykk <span class="k">E</span>. Med malingen 🎨 velger du farge på veggene og gulvet, og det er gratis. Gå til en <strong>+</strong> eller et møbel og trykk <span class="k">E</span> for å sette inn møbler. Nye møbler koster ting fra kurven, for eksempel planker. Gå ned på matta for å gå ut igjen.</li>
+  <li><strong>Mynter, marked og bank:</strong> Ved hver landsby står et marked 🛒. Der kan du selge det du har i kurven for mynter 🪙, og ting fra verkstedene gir mest. For myntene kan du kjøpe en større kurv, løpestøvler og sjeldne møbler til huset ditt. Midt i verden ligger <strong>Verdensbanken</strong> 🏦. Der kan du spare og få rente, eller låne og betale tilbake. Bruker alle mye penger, blir ting dyrere (inflasjon), og da går renta opp.</li>
   <li><strong>Kartet og veisteinene:</strong> Det lille kartet øverst viser hvor du er. Trykk på det eller på <span class="k">M</span> for å se hele verden. Ved hver landsby står en veistein: trykk <span class="k">E</span> der for å reise rett til en landsby du har besøkt før.</li>
   <li><strong>Minispill:</strong> Rundt på kartet finner du 🎣 fiskeplasser, 🗿 runesteiner, 🃏 minnetempler, 🟢 slimsumper og ⭐ stjernesirkler. Gå bort til en og trykk <span class="k">E</span>. Du får XP og kan komme på lista over de beste i klassen. Fiskene du fanger, havner i fiskeboka.</li>
   <li><strong>Me:</strong> Trykk <span class="k">Me</span> øverst for å se kortet ditt: innbyggeren, kjæledyret, rangen, rekordene i minispillene og fiskeboka. Kjæledyret ditt følger deg rundt på kartet.</li>
@@ -91,6 +92,7 @@ const TEACHER = `
   <li><strong>Land:</strong> hver landsby har et hjemmeområde ingen kan ta. Én gang i døgnet kan rådet ta fritt land som grenser til deres (5 ruter, eller 7 med mye skjold). Land en annen landsby har tatt, kan det spørres om. Lederen i den landsbyen svarer innen 24 timer. Ja flytter landet. Nei, eller ikke noe svar, gir kulturkamp i 24 timer der minst halvparten fra hver landsby må delta, og best snitt per spiller vinner. Uavgjort går til forsvareren. Giften følger med landet. Flytter en landsby på kartet, mister den landet den har tatt. De onde landsbyene kan ikke ta land, bare spre gift.</li>
   <li><strong>Bygge landsbyen:</strong> verden er nå omtrent ti ganger større. Elevene plukker ved, stein, mat og krystaller og gir dem til sin egen landsby. Landsbyen vokser i fem nivåer (leir, grend, landsby, by, storby), og nivået vises på kartet og inne i landsbyen. Serveren sjekker alt: høyst 40 ting per levering, 400 per elev per døgn, og 20 sekunder mellom hver. Man kan bare gi til landsbyen man bor i. Et mål øverst på skjermen og en pil forteller elevene hva de kan gjøre nå.</li>
   <li><strong>Verksteder:</strong> ved hver landsby står fire verksteder som åpner etter nivå: sagbruk og bakeri på nivå 2, steinhugger på nivå 3 og smie på nivå 4. De gjør råvarer om til planker, brød, murstein og verktøy, og nivå 3 til 5 krever disse tingene. Slik må elevene samarbeide i flere ledd, som i et byggespill.</li>
+  <li><strong>Økonomi:</strong> elevene selger varer på markedet ved hver landsby for mynter og kjøper større kurv, løpestøvler, sjeldne møbler og krystaller. Verdensbanken gir rente på sparing og lån på opptil 100 mynter. Prisene følger hvor mye klassen har brukt den siste uka (inflasjon), og renta følger prisene. Grensene gjør at det aldri løper løpsk: prisene holder seg mellom 85 % og 150 %, renta mellom 1 % og 6 % i uka (lån 3 % mer), og et lån vokser aldri over 150. Alt regnes ut på serveren, og høyst 60 ting kan selges per elev per døgn. Fint å snakke om i samfunnsfag!</li>
   <li><strong>Eget hus:</strong> hver elev har et hus i sin egen landsby og kan male vegger og gulv og sette inn møbler på faste plasser. Alt er ferdige valg uten tekst, og huset vises bare for eleven selv. Møbler kjøpes med ting fra kurven.</li>
   <li><strong>Minispill:</strong> fem minispill på kartet (fisking, runer, minnespill, slimsump og stjerneløp). De gir XP, høyst 100 XP om dagen per spill, og elevene må vente noen sekunder mellom hver omgang. Lista over de beste viser bare innbyggernes navn.</li>
   <li><strong>XP og rang:</strong> 20 steg, bratt fra start. XP fås fra gloseduellene (30 per seier) og fra løste problemer (75). Tallene ligger i koden og er enkle å endre.</li>
@@ -161,9 +163,110 @@ function forLogin(html) {
   return out;
 }
 
+
+const FEATURES = `
+<p class="help-lede">Alt som finnes i <strong>${SITE.title}</strong>, samlet på ett sted. Elevene skaper innholdet, og spillet er rammen rundt.</p>
+
+<h3>✍️ Elevene skaper verden (Bidra)</h3>
+<ul class="help-list">
+  <li><strong>Landsbyen:</strong> én i gruppa starter landsbyen og får en gruppekode, og de andre blir med. Dere skriver navn, historie, mat, klær, tradisjoner og hvor på kartet landsbyen ligger. Velg vanlig landsby eller skyggelandsby (de onde).</li>
+  <li><strong>Innbyggeren:</strong> hver elev lager én innbygger med navn, alder, jobb, egenskaper, hva den elsker og er redd for, kjæledyr og en av 60 figurer. Innbyggeren kan endres når som helst.</li>
+  <li><strong>Problemer:</strong> hver innbygger har et problem som andre elever kan løse i spillet.</li>
+  <li><strong>Landsrådet:</strong> styreform, gud, lover, venner og fiender, valgt av elevene i landsbyen.</li>
+  <li><strong>Artefakter:</strong> tegn på papir, skann med kamera, og tegningen havner i ryggsekken i spillet.</li>
+  <li><strong>Bilder:</strong> elevene kan legge bilder til landsbyen og innbyggeren.</li>
+  <li><strong>Norsk eller engelsk:</strong> skriv på norsk, og teksten oversettes til engelsk. Klikk på ord for oversettelse og opplesing.</li>
+  <li><strong>Arbeidsark:</strong> de samme spørsmålene som utskrift, hvis klassen vil skrive på papir først.</li>
+  <li><strong>Lagring:</strong> teksten lagres mens eleven skriver.</li>
+</ul>
+
+<h3>🗺️ Verden</h3>
+<ul class="help-list">
+  <li><strong>Stor verden:</strong> omtrent ti ganger større enn før, med kyster, skog, ørken, snødekte fjell og hav.</li>
+  <li><strong>Veier</strong> mellom alle landsbyene, og man går fortere på dem.</li>
+  <li><strong>Svømme og klatre:</strong> man kan krysse hav og fjell, men sakte.</li>
+  <li><strong>Lite kart og stort kart (M):</strong> viser deg selv, landsbyene og målet ditt.</li>
+  <li><strong>Veisteiner:</strong> reis rett til en landsby du har besøkt før.</li>
+  <li><strong>Mål og pil:</strong> spillet sier hele tiden hva eleven kan gjøre nå, og en pil viser veien.</li>
+  <li><strong>Velkomst</strong> i tre steg første gang man spiller.</li>
+  <li><strong>Fullskjerm (F)</strong>, og spillet virker på mobil og nettbrett.</li>
+</ul>
+
+<h3>🏘️ Bygge landsbyen (som et byggespill)</h3>
+<ul class="help-list">
+  <li><strong>Samle:</strong> ved, stein, bær, fisk og krystaller i en kurv. Ting vokser ut igjen etter fire minutter.</li>
+  <li><strong>Verksteder:</strong> sagbruk (ved blir planker), bakeri (mat blir brød), steinhugger (stein blir murstein) og smie (planker og krystall blir verktøy). De åpner når landsbyen vokser.</li>
+  <li><strong>Gi til landsbyen</strong> ved porten. Landsbyen vokser i fem nivåer (leir, grend, landsby, by, storby) med nye bilder og stjerner.</li>
+  <li><strong>Samarbeid:</strong> alle i landsbyen bygger sammen, og alle ser hvor stor landsbyen er.</li>
+</ul>
+
+<h3>🏠 Eget hus</h3>
+<ul class="help-list">
+  <li>Hver elev har et hus i sin egen landsby.</li>
+  <li>Mal vegger (8 farger) og gulv (6 farger), gratis.</li>
+  <li>16 møbler: noen koster ting fra kurven, og fire sjeldne kjøpes for mynter på markedet.</li>
+</ul>
+
+<h3>🪙 Økonomi</h3>
+<ul class="help-list">
+  <li><strong>Mynter:</strong> alle starter med 10. Man får mynter ved å selge ting på markedet, og ting fra verkstedene gir mest.</li>
+  <li><strong>Markedet</strong> ved hver landsby selger større kurv, løpestøvler (raskere gange), sjeldne møbler og krystaller.</li>
+  <li><strong>Verdensbanken</strong> midt i verden: spar og få rente, lån inntil 100 mynter og betal tilbake.</li>
+  <li><strong>Inflasjon og rente:</strong> når klassen bruker mye penger, stiger prisene. Da setter banken opp renta, så det lønner seg å spare, og prisene går ned igjen.</li>
+  <li><strong>Trygge grenser:</strong> prisene holder seg mellom 85 % og 150 % av normalt, renta mellom 1 % og 6 % i uka, og et lån vokser aldri over 150 mynter. Det man får for å selge, følger prisene.</li>
+</ul>
+
+<h3>🎮 Spill og utfordringer</h3>
+<ul class="help-list">
+  <li><strong>Fem minispill:</strong> fisking (med fiskebok), runesteiner, minnespill, slimsump og stjerneløp. De gir XP og topplister.</li>
+  <li><strong>Problemer:</strong> finn ting på kartet eller snakk med innbyggere i andre landsbyer. Et løst problem gir 75 XP.</li>
+  <li><strong>Gloseduell:</strong> utfordre en annen elev. Vinneren får XP.</li>
+  <li><strong>Giften:</strong> den onde giften sprer seg fra skyggelandsbyene, og elevene renser den med gloser og regnestykker.</li>
+  <li><strong>Land og kulturkamp:</strong> ta fritt land, be om land fra andre, og kjemp om det i en kulturkamp på 24 timer.</li>
+  <li><strong>XP og rang:</strong> en stige med 20 steg.</li>
+  <li><strong>Ryggsekken:</strong> godkjente artefakter låses opp etter rang.</li>
+</ul>
+
+<h3>💬 Sammen med andre</h3>
+<ul class="help-list">
+  <li><strong>Se hverandre:</strong> man ser andre elever i verden og i landsbyene.</li>
+  <li><strong>Snakke (T):</strong> bare ferdige engelske setninger, aldri fritekst.</li>
+  <li><strong>Landsråd i spillet:</strong> når alle er samlet, stemmer de i 40 minutter, og et forslag krever tre fjerdedeler.</li>
+  <li><strong>Venner og fiender:</strong> fiender kan ikke besøke hverandre.</li>
+  <li><strong>Online:</strong> viser hvor mange som er inne akkurat nå.</li>
+</ul>
+
+<h3>📚 Lese og se</h3>
+<ul class="help-list">
+  <li><strong>Klanleksikon:</strong> historien om verden, landsbyene og innbyggerne, også på norsk.</li>
+  <li><strong>Galleri:</strong> bilder og tegninger fra klassen.</li>
+  <li><strong>Skiltet i landsbyen:</strong> det elevene skrev om landsbyen, og landsrådets vedtak.</li>
+  <li><strong>Hjelp (?)</strong> på alle sider: elevguide, lærerveiledning, om prosjektet og denne lista.</li>
+</ul>
+
+<h3>🧑‍🏫 For læreren (admin)</h3>
+<ul class="help-list">
+  <li>Godkjenne, avvise, redigere og slette landsbyer, innbyggere, bilder og artefakter.</li>
+  <li>Se endringer som venter, med gammel og ny tekst side om side.</li>
+  <li>Åpne og stenge innsending, og lage klasseliste med innloggingskoder.</li>
+  <li>Styre giften: start, pause, fart, skoletid og når de onde vinner.</li>
+  <li>Velge oppgavetyper og ordliste (100 gloser for 1. til 7. trinn følger med).</li>
+  <li>Se landsrådene og nullstille dem, nullstille land, og se elevenes XP og rang.</li>
+</ul>
+
+<h3>🔒 Trygghet og personvern</h3>
+<ul class="help-list">
+  <li>Ingen fritekst mellom elever, og ingen språkmodell i spillet.</li>
+  <li>Bare innhold læreren har godkjent, vises for andre.</li>
+  <li>Elevenes navn vises aldri til andre elever.</li>
+  <li>Serveren sjekker alt: leveringer, salg, kjøp, lån og grenser per dag.</li>
+  <li>Feide-innlogging og passord på hele nettstedet.</li>
+</ul>`;
+
 const PAGES = {
   student: { title: 'Elevguide', text: 'Slik skriver du landsbyen og innbyggeren din, og slik spiller du.', icon: '📖', html: forLogin(STUDENT) },
   teacher: { title: 'Lærerveiledning', text: 'Hva du styrer, reglene i spillet og personvern.', icon: '🧭', html: forLogin(TEACHER) },
+  features: { title: 'Alle funksjoner', text: 'Hele lista over alt som finnes i spillet.', icon: '🥪', html: FEATURES },
   about: { title: 'Om prosjektet', text: SITE.original ? `Et spill laget av elevene på ${SITE.grade} ved ${SITE.school}.` : `Et spill med landsbyene til elevene ved ${SITE.school}.`, icon: '🏰', html: forLogin(ABOUT) },
 };
 

@@ -58,7 +58,17 @@ export const FURNITURE = {
   petbed: { name: 'Pet basket', slots: ['floor'], cost: { planks: 2 }, size: 120 },
   banner: { name: 'Wall hanging', slots: ['wall'], cost: { food: 3 }, size: 125 },
   fireplace: { name: 'Fireplace', slots: ['back'], cost: { bricks: 4 }, size: 185 },
+  // Rare things that are bought with coins at the market (shop: true).
+  aquarium: { name: 'Fish tank', slots: ['back', 'floor'], shop: true, size: 150 },
+  telescope: { name: 'Telescope', slots: ['floor'], shop: true, size: 150 },
+  piano: { name: 'Piano', slots: ['back'], shop: true, size: 185 },
+  trophy: { name: 'Golden trophy', slots: ['back', 'floor'], shop: true, size: 140 },
 };
+
+// The rare furniture the student has bought at the market, from the server.
+export function boughtFurniture(items) {
+  return Object.keys(FURNITURE).filter((id) => FURNITURE[id].shop && items && items[id]);
+}
 
 // What a new house has: a bed, a window and a table.
 export function defaultHouse() {
@@ -66,10 +76,10 @@ export function defaultHouse() {
 }
 
 // A saved house, made safe: only known colours, furniture and places.
-export function cleanHouse(h) {
+export function cleanHouse(h, bought = []) {
   const base = defaultHouse();
-  if (!h || typeof h !== 'object') return base;
-  const owned = [...new Set([...base.owned, ...(Array.isArray(h.owned) ? h.owned : []).filter((id) => FURNITURE[id])])];
+  if (!h || typeof h !== 'object') return { ...base, owned: [...base.owned, ...bought] };
+  const owned = [...new Set([...base.owned, ...(Array.isArray(h.owned) ? h.owned : []).filter((id) => FURNITURE[id] && !FURNITURE[id].shop), ...bought])];
   const place = {};
   const used = new Set();
   for (const slot of SLOTS) {
@@ -99,6 +109,7 @@ export function placeFurniture(house, bag, slotId, id) {
   const piece = FURNITURE[id];
   if (!piece || !piece.slots.includes(slot.type)) return 'That does not fit here.';
   if (!house.owned.includes(id)) {
+    if (piece.shop) return `The ${piece.name.toLowerCase()} is sold at the market, for coins.`;
     if (!bagHas(bag, piece.cost)) return `You need ${itemsText(piece.cost)} for the ${piece.name.toLowerCase()}. Find it in the world and at the workshops.`;
     for (const [k, n] of Object.entries(piece.cost)) bag[k] -= n;
     house.owned.push(id);
@@ -132,7 +143,7 @@ export function createHouseScene(Phaser, ctx) {
     }
 
     create() {
-      this.house = cleanHouse(ctx.progress.house());
+      this.house = cleanHouse(ctx.progress.house(), boughtFurniture(ctx.economy && ctx.economy.wallet && ctx.economy.wallet.items));
       this.room = this.add.graphics().setDepth(0);
       this.pieces = [];
       this.markers = [];
@@ -273,9 +284,9 @@ export function createHouseScene(Phaser, ctx) {
           id,
           art: `<img src="/assets/world/f_${id}.webp" alt="">`,
           label: f.name,
-          sub: id === here ? 'Here now' : owned ? (elsewhere ? 'Yours: move it here' : 'Yours') : `Costs ${itemsText(f.cost)}`,
+          sub: id === here ? 'Here now' : owned ? (elsewhere ? 'Yours: move it here' : 'Yours') : f.shop ? '🪙 At the market' : `Costs ${itemsText(f.cost)}`,
           on: id === here,
-          disabled: !owned && !bagHas(bag, f.cost),
+          disabled: !owned && (f.shop || !bagHas(bag, f.cost)),
         };
       });
       cards.push({ id: 'none', art: '<span style="font-size:2.4rem">∅</span>', label: 'Nothing', sub: 'An empty place' });

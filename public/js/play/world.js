@@ -3,7 +3,7 @@ import { shieldOf, isEnemy, villagersOf, PLAYER_FRAME, allQuests, mulberry32, ha
 import { mediaUrl } from '../content.js';
 import { GAMES, placeMinigames, nearestGame, startStarRun, tickStarRun } from './minigames.js';
 import { WORLD_W, WORLD_H, CELL, buildBiomes, buildRoads, createGround, createDecor, makeGroundAt } from './terrain.js';
-import { RESOURCES, placeResources, addToBag, bagTotal, BAG_SIZE, REGROW_MS , WORKSHOPS, craft, bagHas, itemsText } from './resources.js';
+import { RESOURCES, placeResources, addToBag, bagTotal, bagCapacity, REGROW_MS , WORKSHOPS, craft, bagHas, itemsText } from './resources.js';
 import { currentGoal } from './guide.js';
 
 // The world: a big landscape made from the painted map (ten times the area it
@@ -59,6 +59,7 @@ export function createWorldScene(Phaser, ctx) {
 
       this.initVillages();
       this.initWorkshops();
+      this.initEconomy();
       this.initPoison(W, H);
       this.initQuestItems();
       this.gameSpots = placeMinigames(this, ctx);
@@ -68,6 +69,8 @@ export function createWorldScene(Phaser, ctx) {
         this.signs.some((s) => Math.hypot(x - s.x, y - (s.y - 20)) < s.size * 0.62) ||
         this.signs.some((s) => Math.hypot(x - s.stoneX, y - s.stoneY) < 70) ||
         this.workshops.some((w) => Math.hypot(x - w.x, y - (w.y - 30)) < 105) ||
+        this.markets.some((m) => Math.hypot(x - m.x, y - (m.y - 30)) < 115) ||
+        (this.bank && Math.hypot(x - this.bank.x, y - (this.bank.y - 60)) < 190) ||
         (this.gameSpots || []).some((g) => Math.hypot(x - g.x, y - g.y) < 90) ||
         (this.nodes || []).some((n) => Math.hypot(x - n.x, y - n.y) < size);
       this.decor = createDecor(this, ctx.ground, (x, y) => clear(x, y, 70));
@@ -324,6 +327,75 @@ export function createWorldScene(Phaser, ctx) {
       }
     }
 
+    // A market stall by every village (not the evil ones), and one World Bank
+    // in the middle of the world.
+    initEconomy() {
+      this.markets = [];
+      const label = (x, y, text) =>
+        this.add
+          .text(x, y, text, { fontFamily: 'system-ui, sans-serif', fontSize: '16px', fontStyle: 'bold', color: '#fff3b0', stroke: '#1b1712', strokeThickness: 5, align: 'center' })
+          .setOrigin(0.5, 0)
+          .setDepth(LABEL_DEPTH - 2);
+      for (const sign of this.signs) {
+        if (sign.shadow) continue;
+        const rand = mulberry32(hashString('market:' + sign.village.tribe.id));
+        let angle = rand() * Math.PI * 2;
+        let spot = null;
+        for (let tries = 0; tries < 30 && !spot; tries++) {
+          const r = 230 + (tries % 4) * 40;
+          const x = sign.x + Math.cos(angle) * r;
+          const y = sign.y + Math.sin(angle) * r * 0.8 + 40;
+          angle += 0.47;
+          if (
+            this.walkable(x, y) &&
+            this.walkable(x, y - 50) &&
+            this.groundAtCell(x, y) !== 'road' &&
+            Math.hypot(x - sign.stoneX, y - sign.stoneY) > 120 &&
+            !this.signs.some((o) => o !== sign && Math.hypot(x - o.x, y - o.y) < 330) &&
+            !this.workshops.some((o) => Math.hypot(x - o.x, y - o.y) < 160)
+          )
+            spot = { x, y };
+        }
+        if (!spot) continue;
+        const image = this.add.image(spot.x, spot.y, 'b_market').setOrigin(0.5, 0.88).setDepth(spot.y);
+        image.setScale(150 / Math.max(image.width, image.height));
+        label(spot.x, spot.y + 8, 'Market');
+        this.markets.push({ ...spot, sign, image });
+      }
+      // The World Bank: the walkable spot nearest the middle, away from villages.
+      const W = this.worldW;
+      const H = this.worldH;
+      for (let r = 0; r < 2600 && !this.bank; r += 60) {
+        for (let a = 0; a < Math.PI * 2 && !this.bank; a += 0.35) {
+          const x = W / 2 + Math.cos(a) * r;
+          const y = H / 2 + Math.sin(a) * r * 0.8;
+          if (!this.walkable(x, y) || !this.walkable(x, y - 120) || !this.walkable(x - 90, y) || !this.walkable(x + 90, y)) continue;
+          if (this.signs.some((o) => Math.hypot(x - o.x, y - o.y) < 450) || this.workshops.some((o) => Math.hypot(x - o.x, y - o.y) < 220)) continue;
+          this.bank = { x, y };
+        }
+      }
+      if (this.bank) {
+        const { x, y } = this.bank;
+        const glow = this.add.ellipse(x, y + 4, 300, 90, 0xffe08a, 0.25).setDepth(1.8);
+        this.tweens.add({ targets: glow, alpha: { from: 0.12, to: 0.35 }, duration: 1600, yoyo: true, repeat: -1 });
+        const image = this.add.image(x, y, 'b_bank').setOrigin(0.5, 0.9).setDepth(y);
+        image.setScale(260 / Math.max(image.width, image.height));
+        this.add
+          .text(x, y + 10, 'The World Bank', { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#ffe9a8', stroke: '#1b1712', strokeThickness: 6 })
+          .setOrigin(0.5, 0)
+          .setDepth(LABEL_DEPTH - 2);
+      }
+    }
+
+    nearestMarket() {
+      const p = this.player;
+      return (this.markets || []).find((m) => Math.hypot(p.x - m.x, p.y - (m.y + 10)) < 95) || null;
+    }
+
+    nearBank() {
+      return this.bank && Math.hypot(this.player.x - this.bank.x, this.player.y - (this.bank.y + 15)) < 140;
+    }
+
     nearestWorkshop() {
       const p = this.player;
       return (this.workshops || []).find((w) => Math.hypot(p.x - w.x, p.y - (w.y + 10)) < 95) || null;
@@ -355,6 +427,8 @@ export function createWorldScene(Phaser, ctx) {
       const isClear = (x, y) =>
         !this.signs.some((s) => Math.hypot(x - s.x, y - s.y) < 300) &&
         !this.workshops.some((w) => Math.hypot(x - w.x, y - w.y) < 140) &&
+        !this.markets.some((m) => Math.hypot(x - m.x, y - m.y) < 140) &&
+        !(this.bank && Math.hypot(x - this.bank.x, y - this.bank.y) < 260) &&
         !(this.gameSpots || []).some((g) => Math.hypot(x - g.x, y - g.y) < 120) &&
         this.groundAtCell(x, y) !== 'road';
       const ground = (x, y) => this.groundAtCell(x, y);
@@ -382,7 +456,7 @@ export function createWorldScene(Phaser, ctx) {
 
     gather(node) {
       const bag = ctx.progress.bag();
-      if (bagTotal(bag) >= BAG_SIZE) {
+      if (bagTotal(bag) >= bagCapacity()) {
         if (!this.fullToldAt || this.time.now - this.fullToldAt > 6000) {
           this.fullToldAt = this.time.now;
           this.floatText(node.x, node.y - 70, 'Basket full! Take it home.', '#ffb0a0');
@@ -861,7 +935,8 @@ export function createWorldScene(Phaser, ctx) {
         const length = Math.hypot(vx, vy) || 1;
         const poisoned = this.poisonAt(p.x, p.y) >= 100;
         const base = where === 'road' ? ROAD_SPEED : where === 'sea' ? SWIM_SPEED : where === 'mountain' ? CLIMB_SPEED : SPEED;
-        const step = base * dt * (poisoned ? 0.7 : 1);
+        const boots = ctx.economy && ctx.economy.wallet && ctx.economy.wallet.items && ctx.economy.wallet.items.boots ? 1.25 : 1;
+        const step = base * dt * (poisoned ? 0.7 : 1) * boots;
         const nx = p.x + (vx / length) * step;
         const ny = p.y + (vy / length) * step;
         const before = { x: p.x, y: p.y };
@@ -926,6 +1001,8 @@ export function createWorldScene(Phaser, ctx) {
       const game = !open && !this.starRun ? nearestGame(this, this.gameSpots || []) : null;
       const stone = !open && !this.starRun ? this.nearestWaystone() : null;
       const shop = !open && !this.starRun && !stone ? this.nearestWorkshop() : null;
+      const market = !open && !this.starRun && !stone && !shop ? this.nearestMarket() : null;
+      const bank = !open && !this.starRun && !stone && !shop && !market ? this.nearBank() : false;
       this.action = null;
       if (runText) ctx.ui.setPrompt(runText, null);
       else if (near && !open) ctx.ui.setPrompt(`💬 Talk to ${near.name} (T or click here). B is a word battle.`, () => this.talk(near));
@@ -940,6 +1017,12 @@ export function createWorldScene(Phaser, ctx) {
             : `🔒 The ${shop.name} opens when ${shop.sign.village.tribe.name} has ${'★'.repeat(shop.level)}`,
           this.action
         );
+      } else if (market) {
+        this.action = () => ctx.openMarket?.();
+        ctx.ui.setPrompt('🛒 Market: press E or click here to sell and buy', this.action);
+      } else if (bank) {
+        this.action = () => ctx.openBank?.();
+        ctx.ui.setPrompt('🏦 The World Bank: press E or click here to save, borrow and see the prices', this.action);
       } else if (game) {
         this.action = () => this.playGame(game);
         ctx.ui.setPrompt(`${GAMES[game.game].emoji} ${GAMES[game.game].name}: press E or click here to play`, this.action);
