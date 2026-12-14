@@ -187,7 +187,7 @@ export function startPlay(container, content, { state, save }) {
   container.innerHTML = `
     <div class="play">
       <div class="play-wrap" id="play-wrap"><div id="play-canvas"><p class="muted play-loading">Loading the world…</p></div><button type="button" class="play-fs" id="play-fs" title="Fullscreen (F)" aria-label="Fullscreen" hidden>⛶</button></div>
-      <p class="muted play-help">${isTouchDevice() ? 'On an iPad or phone: pull the joystick in the bottom left corner to walk, and press the round E button in the bottom right corner to talk, read or use things. You can also tap where you want to go. ' : ''}Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
+      <p class="muted play-help">${isTouchDevice() ? 'On an iPad or phone: pull the joystick in the bottom left corner to walk, and press the round E button in the bottom right corner to talk, read or use things. You can also tap where you want to go. Press ⛶ to fill the screen. Tip: in Safari, choose Share and then Add to Home Screen, and the game opens like an app. ' : ''}Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
     </div>`;
 
   // Fullscreen for the game (the whole play area, with the windows on top of it): the
@@ -195,8 +195,10 @@ export function startPlay(container, content, { state, save }) {
   const playWrap = container.querySelector('#play-wrap');
   const fsButton = container.querySelector('#play-fs');
   const canFullscreen = Boolean(playWrap.requestFullscreen);
-  // The iPhone has no fullscreen for a page: there the game fills the screen instead.
-  const pseudoFullscreen = !canFullscreen && isTouchDevice();
+  // On iPad and phone the game fills the screen itself instead of the browser's
+  // fullscreen: the iPhone has none, and the iPad leaves it when a finger swipes
+  // down to the bottom edge (as it does on the joystick).
+  const pseudoFullscreen = isTouchDevice();
   const setPseudoFullscreen = (on) => {
     playWrap.classList.toggle('pseudo-fs', on);
     document.body.classList.toggle('play-pseudo-fs', on);
@@ -213,6 +215,9 @@ export function startPlay(container, content, { state, save }) {
     if (container.querySelector('#play-overlay') && !container.querySelector('#play-overlay').hidden) return;
     toggleFullscreen();
   };
+  // Opened as an app from the home screen: the game fills the screen at once.
+  const asApp = Boolean(navigator.standalone || window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches);
+  if (pseudoFullscreen && asApp) setPseudoFullscreen(true);
   if (canFullscreen || pseudoFullscreen) {
     fsButton.hidden = false;
     fsButton.addEventListener('click', toggleFullscreen);

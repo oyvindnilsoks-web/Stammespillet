@@ -1081,46 +1081,68 @@ main.wide { max-width: 1000px; }
 }
 
 /* ---------- Play: touch controls on iPad and phone ---------- */
-.touch-stick, .touch-action { display: none; }
-.play-wrap.touch .touch-stick,
+.touch-zone, .touch-action { display: none; }
+.play-wrap.touch .touch-zone,
 .play-wrap.touch .touch-action { display: block; }
-.play-wrap.touch-hidden .touch-stick,
+.play-wrap.touch-hidden .touch-zone,
 .play-wrap.touch-hidden .touch-action { display: none; }
 .play-wrap.touch { container-type: inline-size; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* The bottom left corner: a finger anywhere here is the joystick. Under the map and the goal. */
+.touch-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 42%;
+  height: 58%;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
 .touch-stick {
   position: absolute;
   left: calc(0.8rem + env(safe-area-inset-left));
   bottom: calc(0.8rem + env(safe-area-inset-bottom));
-  z-index: 6;
-  width: clamp(4.6rem, 13cqw, 9.5rem);
+  width: clamp(7rem, 19cqw, 11rem);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.10) 0 45%, rgba(27, 23, 18, 0.45) 46% 100%);
-  border: 2px solid rgba(255, 226, 138, 0.55);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0 40%, rgba(27, 23, 18, 0.45) 41% 100%);
+  border: 3px solid rgba(255, 226, 138, 0.6);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-  touch-action: none;
-  opacity: 0.75;
+  opacity: 0.8;
+  pointer-events: none;
 }
-.touch-stick.active { opacity: 1; border-color: var(--accent); }
+/* Arrows on the ring show that it works in every direction. */
+.touch-stick::before {
+  content: '▲\A◀\00a0\00a0\00a0\00a0\00a0\00a0\00a0▶\A▼';
+  white-space: pre;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font: 0.7rem / 2.6 system-ui, sans-serif;
+  color: rgba(255, 243, 196, 0.65);
+}
+.touch-stick.active { opacity: 1; border-color: var(--accent); bottom: auto; }
 .touch-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 44%;
+  width: 42%;
   aspect-ratio: 1;
-  margin: -22% 0 0 -22%;
+  margin: -21% 0 0 -21%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff3c4, #e0b44a 70%);
   border: 2px solid #1b1712;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-  pointer-events: none;
 }
 .touch-action {
   position: absolute;
   right: calc(1rem + env(safe-area-inset-right));
   bottom: calc(1.1rem + env(safe-area-inset-bottom));
   z-index: 6;
-  width: clamp(3.4rem, 8.5cqw, 5.8rem);
+  width: clamp(4rem, 10cqw, 6.2rem);
   aspect-ratio: 1;
   padding: 0;
   border-radius: 50%;
@@ -1136,11 +1158,13 @@ main.wide { max-width: 1000px; }
 .touch-action.pressed { transform: scale(0.92); }
 @keyframes touch-ready { from { box-shadow: 0 0 0 0 rgba(255, 210, 74, 0.6); } to { box-shadow: 0 0 0 10px rgba(255, 210, 74, 0); } }
 /* Room for the controls: the prompt between them, fullscreen above the button. */
-.play-wrap.touch .play-prompt { max-width: calc(100% - 2 * clamp(5.6rem, 15cqw, 10.5rem)); bottom: 0.8rem; white-space: normal; font-size: 0.85rem; }
-.play-wrap.touch .play-fs { right: calc(1rem + env(safe-area-inset-right)); bottom: calc(1.5rem + clamp(3.4rem, 8.5cqw, 5.8rem)); }
+.play-wrap.touch .play-prompt { max-width: calc(100% - 2 * clamp(8rem, 21cqw, 12rem)); bottom: 0.8rem; white-space: normal; font-size: 0.85rem; }
+.play-wrap.touch .play-fs { right: calc(1rem + env(safe-area-inset-right)); bottom: calc(1.5rem + clamp(4rem, 10cqw, 6.2rem)); }
 /* The iPhone: the game fills the screen (it has no real fullscreen for a page). */
 .play-wrap.pseudo-fs { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; max-width: none; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; }
-body.play-pseudo-fs { overflow: hidden; }
+body.play-pseudo-fs { overflow: hidden; overscroll-behavior: none; }
+/* A finger on the game never scrolls or zooms the page. */
+.play-wrap.touch #play-canvas { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .play-wrap.has-action .touch-action { animation: none; } }
 /* A phone lying down: little height, so a smaller map and the short goal. */
 @media (max-height: 500px) {
