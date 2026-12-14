@@ -18,55 +18,80 @@ export function createTouchControls(wrap, ctx) {
   wrap.classList.add('touch');
   wrap.insertAdjacentHTML(
     'beforeend',
-    `<div class="touch-stick" id="touch-stick" aria-hidden="true"><div class="touch-knob"></div></div>
+    `<div class="touch-zone" id="touch-zone" aria-hidden="true"><div class="touch-stick" id="touch-stick"><div class="touch-knob"></div></div></div>
      <button type="button" class="touch-action" id="touch-action" aria-label="Do it (E)">E</button>`
   );
-  const base = wrap.querySelector('#touch-stick');
+  const zone = wrap.querySelector('#touch-zone');
+  const base = zone.querySelector('#touch-stick');
   const knob = base.querySelector('.touch-knob');
   const action = wrap.querySelector('#touch-action');
 
-  // The joystick: put the finger on it and pull. The further out, the more it counts,
-  // but a small pull in the middle does nothing, so the player does not drift.
+  // Safari on iPad and iPhone scrolls the page when a finger drags up or down,
+  // and then takes the finger away from the joystick. Stop that on the controls.
+  const noScroll = (e) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  for (const el of [zone, action]) {
+    el.addEventListener('touchstart', noScroll, { passive: false });
+    el.addEventListener('touchmove', noScroll, { passive: false });
+  }
+
+  // The joystick: put a finger anywhere in the bottom left corner, and the stick
+  // comes to the finger. Pull in any direction to walk there. A tiny pull in the
+  // middle does nothing, so the player does not drift.
   let finger = null;
+  let centre = null;
   const reset = () => {
     finger = null;
+    centre = null;
     ctx.stick.x = 0;
     ctx.stick.y = 0;
     knob.style.transform = '';
+    base.style.left = '';
+    base.style.top = '';
     base.classList.remove('active');
   };
+  const radius = () => base.offsetWidth / 2;
   const move = (e) => {
-    const r = base.getBoundingClientRect();
-    const radius = r.width / 2;
-    let dx = e.clientX - (r.left + radius);
-    let dy = e.clientY - (r.top + radius);
+    const r = radius();
+    let dx = e.clientX - centre.x;
+    let dy = e.clientY - centre.y;
     const length = Math.hypot(dx, dy);
-    if (length > radius) {
-      dx = (dx / length) * radius;
-      dy = (dy / length) * radius;
+    if (length > r) {
+      dx = (dx / length) * r;
+      dy = (dy / length) * r;
     }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    const dead = radius * 0.2;
-    if (length < dead) {
+    if (length < r * 0.18) {
       ctx.stick.x = 0;
       ctx.stick.y = 0;
     } else {
-      ctx.stick.x = dx / radius;
-      ctx.stick.y = dy / radius;
+      // Only the direction counts: the player walks at full speed.
+      ctx.stick.x = dx / Math.hypot(dx, dy);
+      ctx.stick.y = dy / Math.hypot(dx, dy);
     }
   };
-  base.addEventListener('pointerdown', (e) => {
+  zone.addEventListener('pointerdown', (e) => {
+    if (finger !== null) return;
     e.preventDefault();
     finger = e.pointerId;
-    base.setPointerCapture?.(e.pointerId);
+    zone.setPointerCapture?.(e.pointerId);
+    // The stick moves to where the finger is, but stays inside the corner.
+    const z = zone.getBoundingClientRect();
+    const r = radius();
+    const x = Math.min(Math.max(e.clientX - z.left, r), z.width - r);
+    const y = Math.min(Math.max(e.clientY - z.top, r), z.height - r);
+    base.style.left = `${x - r}px`;
+    base.style.top = `${y - r}px`;
+    centre = { x: z.left + x, y: z.top + y };
     base.classList.add('active');
     move(e);
   });
-  base.addEventListener('pointermove', (e) => {
+  zone.addEventListener('pointermove', (e) => {
     if (e.pointerId === finger) move(e);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    base.addEventListener(type, (e) => {
+    zone.addEventListener(type, (e) => {
       if (e.pointerId === finger) reset();
     });
   }
@@ -95,7 +120,7 @@ export function createTouchControls(wrap, ctx) {
     stop();
     window.removeEventListener('blur', onBlur);
     reset();
-    base.remove();
+    zone.remove();
     action.remove();
     wrap.classList.remove('touch', 'touch-hidden');
   };
