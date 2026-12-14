@@ -73,6 +73,10 @@ export function createUi(wrap) {
 
   return {
     isOpen: () => !overlay.hidden,
+    // Does what the button at the bottom says (the action button on a touch screen).
+    doPrompt() {
+      if (onPrompt) onPrompt();
+    },
     // Runs fn(open) when a window opens or closes. Returns a way to stop listening.
     onToggle(fn) {
       toggleListeners.add(fn);
@@ -112,6 +116,7 @@ export function createUi(wrap) {
     // The button at the bottom: what can be done here, and what clicking it does.
     setPrompt(message, action) {
       onPrompt = action || null;
+      wrap.classList.toggle('has-action', Boolean(onPrompt));
       if (!message) {
         prompt.hidden = true;
         return;

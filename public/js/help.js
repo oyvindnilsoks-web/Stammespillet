@@ -24,7 +24,7 @@ const STUDENT = `
 </ol>
 
 <h3>Når spillet er i gang</h3>
-<p>Når du trykker <span class="k">Play</span>, starter du inne i landsbyen din og kan møte de andre fra landsbyen. Gå ut nederst for å komme ut i verden. Bruk piltastene eller WASD, eller trykk der du vil gå. På veiene går du fortere. Du kan svømme over havet og klatre over fjell, men sakte. Trykk <span class="k">F</span> eller knappen nede i hjørnet for fullskjerm.</p>
+<p>Når du trykker <span class="k">Play</span>, starter du inne i landsbyen din og kan møte de andre fra landsbyen. Gå ut nederst for å komme ut i verden. Bruk piltastene eller WASD, eller trykk der du vil gå. På iPad og telefon får du en styrespak nede til venstre: dra i den for å gå. Den runde <span class="k">E</span>-knappen nede til høyre gjør det samme som E-tasten (snakke, lese, bruke), og den lyser når det er noe å gjøre der du står. På veiene går du fortere. Du kan svømme over havet og klatre over fjell, men sakte. Trykk <span class="k">F</span> eller knappen nede i hjørnet for fullskjerm.</p>
 <ul class="help-list">
   <li><strong>Målet ditt:</strong> Øverst står det hva du kan gjøre nå, og en pil i kanten av skjermen viser veien. Følg pila hvis du ikke vet hva du skal gjøre.</li>
   <li><strong>Bygg landsbyen:</strong> Gå bort til trær, steiner, bærbusker, fisk og krystaller for å plukke dem. De havner i kurven din (plass til 40). Gå hjem til landsbyen din og trykk <span class="k">Give my basket</span> ved porten. Når landsbyen har fått nok, vokser den: fra leir til grend, landsby, by og storby (fem stjerner). Alle i landsbyen bygger sammen, og alle kan se hvor stor landsbyen er blitt.</li>
@@ -171,6 +171,7 @@ const FEATURES = `
 <h3>✍️ Elevene skaper verden (Bidra)</h3>
 <ul class="help-list">
   <li><strong>Landsbyen:</strong> én i gruppa starter landsbyen og får en gruppekode, og de andre blir med. Dere skriver navn, historie, mat, klær, tradisjoner og hvor på kartet landsbyen ligger. Velg vanlig landsby eller skyggelandsby (de onde).</li>
+  <li><strong>Styring på iPad og telefon:</strong> en styrespak nede til venstre og en stor E-knapp nede til høyre, bare på berøringsskjerm.</li>
   <li><strong>Steg for steg:</strong> landsbyen og innbyggeren lages ett lite steg om gangen, med store knapper og et kort over innbyggeren til slutt. Hele skjemaet finnes fortsatt for dem som vil skrive mer.</li>
   <li><strong>Landsby fra læreren:</strong> læreren kan lage en ferdig landsby (for eksempel Rom 11) som en klasse flytter inn i.</li>
   <li><strong>Innbyggeren:</strong> hver elev lager én innbygger med navn, alder, jobb, egenskaper, hva den elsker og er redd for, kjæledyr og en av 60 figurer. Innbyggeren kan endres når som helst.</li>

@@ -1,5 +1,6 @@
 import { escapeHtml } from '../translate.js';
 import { createUi } from './ui.js';
+import { createTouchControls, isTouchDevice } from './touch.js';
 import { loadWorld, cleanseWorld, deliverToVillage, presenceBeat, presenceState, startCouncilSession, startTask, submitTask, battleList, battleDo, presenceWorld, presenceVillage, artifactList, loadCouncils, startCultureBattle, submitCultureBattle, chatGet, chatSay, minigameScore, minigameInfo } from '../api.js';
 import { GAMES, FISH, mountGame, resultHtml } from './minigames.js';
 import { figurePortrait } from './figures.js';
@@ -160,6 +161,7 @@ export function startPlay(container, content, { state, save }) {
   let stopped = false;
   let game = null;
   let ui = null;
+  let stopTouch = null;
   let progress = null;
   let claimTimer = null;
   const windowListeners = []; // [event name, function]: taken away again when the game stops
@@ -185,7 +187,7 @@ export function startPlay(container, content, { state, save }) {
   container.innerHTML = `
     <div class="play">
       <div class="play-wrap" id="play-wrap"><div id="play-canvas"><p class="muted play-loading">Loading the world…</p></div><button type="button" class="play-fs" id="play-fs" title="Fullscreen (F)" aria-label="Fullscreen" hidden>⛶</button></div>
-      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
+      <p class="muted play-help">${isTouchDevice() ? 'On an iPad or phone: pull the joystick in the bottom left corner to walk, and press the round E button in the bottom right corner to talk, read or use things. You can also tap where you want to go. ' : ''}Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice. Sell things at a market (🛒) for coins, and save or borrow at the World Bank (🏦).</p>
     </div>`;
 
   // Fullscreen for the game (the whole play area, with the windows on top of it): the
@@ -193,7 +195,15 @@ export function startPlay(container, content, { state, save }) {
   const playWrap = container.querySelector('#play-wrap');
   const fsButton = container.querySelector('#play-fs');
   const canFullscreen = Boolean(playWrap.requestFullscreen);
+  // The iPhone has no fullscreen for a page: there the game fills the screen instead.
+  const pseudoFullscreen = !canFullscreen && isTouchDevice();
+  const setPseudoFullscreen = (on) => {
+    playWrap.classList.toggle('pseudo-fs', on);
+    document.body.classList.toggle('play-pseudo-fs', on);
+    setTimeout(() => game?.scale.refresh(), 60);
+  };
   const toggleFullscreen = () => {
+    if (pseudoFullscreen) return setPseudoFullscreen(!playWrap.classList.contains('pseudo-fs'));
     if (document.fullscreenElement) document.exitFullscreen?.();
     else playWrap.requestFullscreen().catch(() => {});
   };
@@ -203,7 +213,7 @@ export function startPlay(container, content, { state, save }) {
     if (container.querySelector('#play-overlay') && !container.querySelector('#play-overlay').hidden) return;
     toggleFullscreen();
   };
-  if (canFullscreen) {
+  if (canFullscreen || pseudoFullscreen) {
     fsButton.hidden = false;
     fsButton.addEventListener('click', toggleFullscreen);
     document.addEventListener('keydown', onFullscreenKey);
@@ -219,6 +229,8 @@ export function startPlay(container, content, { state, save }) {
       const ctx = { content, villages, ui, progress, mask: null, start: null };
       // The pet of a villager, as an emoji (empty if none).
       const pets = new Map(((options && options.pets) || []).map((o) => [o.v, o.emoji]));
+      // A joystick and an action button on iPad and phone.
+      stopTouch = createTouchControls(wrap, ctx);
       ctx.petOf = (villager) => (villager && villager.charter && pets.get(String(villager.charter.pet || '').trim())) || '';
       ctx.look = playerLook(content, progress.playingAs());
       // The poison of the evil villages: fetched when the world is shown and now and then.
@@ -753,8 +765,10 @@ export function startPlay(container, content, { state, save }) {
       for (const [name, fn] of windowListeners) window.removeEventListener(name, fn);
       document.removeEventListener('keydown', onFullscreenKey);
       if (document.fullscreenElement) document.exitFullscreen?.();
+      document.body.classList.remove('play-pseudo-fs');
       main?.classList.remove('wide');
       progress?.flush();
+      stopTouch?.();
       ui?.destroy();
       game?.destroy(true);
       game = null;
