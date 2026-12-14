@@ -267,7 +267,7 @@ const FEATURES = `
   <li>Bare innhold læreren har godkjent, vises for andre.</li>
   <li>Elevenes navn vises aldri til andre elever.</li>
   <li>Serveren sjekker alt: leveringer, salg, kjøp, lån og grenser per dag.</li>
-  <li>Feide-innlogging og passord på hele nettstedet.</li>
+  <li>Innlogging med Feide.</li>
 </ul>`;
 
 const PAGES = {

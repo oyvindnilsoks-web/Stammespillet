@@ -2,15 +2,16 @@ const crypto = require('crypto');
 const { parseCookies } = require('./_lib/cookies');
 const { verifySessionToken, SESSION_COOKIE, withSessionRenewal } = require('./_lib/session');
 const { getStudent } = require('./_lib/students');
+const { feideEnabled: isFeideOn, nameLoginEnabled } = require('./_lib/loginModes');
 
 exports.handler = withSessionRenewal(async (event) => {
   // The login page only shows the Feide button once Feide is configured.
-  const feideEnabled = Boolean(process.env.FEIDE_ISSUER && process.env.FEIDE_CLIENT_ID);
-  // The name login can be switched off once Feide works for everyone, and the
+  const feideEnabled = isFeideOn();
+  // The name login is off once Feide is set up (see _lib/loginModes.js), and the
   // Norwegian writing mode only exists while there is a DeepL key.
   const flags = {
     feideEnabled,
-    nameLoginEnabled: process.env.ALLOW_NAME_LOGIN !== 'false',
+    nameLoginEnabled: nameLoginEnabled(),
     codeLoginEnabled: process.env.ALLOW_CODE_LOGIN === 'true',
     translationEnabled: Boolean((process.env.DEEPL_API_KEY || '').trim()),
   };

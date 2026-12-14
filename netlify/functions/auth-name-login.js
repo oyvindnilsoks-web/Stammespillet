@@ -6,14 +6,15 @@
 // session/progress record - tell the class to use a full name or initials.
 const { serializeCookie } = require('./_lib/cookies');
 const { createSessionToken, SESSION_COOKIE, SESSION_TTL_SECONDS } = require('./_lib/session');
+const { nameLoginEnabled } = require('./_lib/loginModes');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: 'Method not allowed' };
   }
 
-  // Switched off with ALLOW_NAME_LOGIN=false once students log in with Feide.
-  if (process.env.ALLOW_NAME_LOGIN === 'false') {
+  // Off once Feide is set up, unless ALLOW_NAME_LOGIN=true (see _lib/loginModes.js).
+  if (!nameLoginEnabled()) {
     return { statusCode: 403, body: 'Name login is turned off' };
   }
 
