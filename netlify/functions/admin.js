@@ -6,6 +6,7 @@ const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
 const { loadOwners } = require('./_lib/students');
 const { newCode, hashCode, showCode } = require('./_lib/codes');
 const villagerRules = require('./_lib/villager');
+const { ensureSeedVillages } = require('./_lib/seedVillages');
 
 const BUCKET = 'media';
 const STATUSES = ['pending', 'approved', 'rejected', 'archived'];
@@ -574,7 +575,10 @@ exports.handler = async (event) => {
   }
 
   const supabase = getSupabaseAdmin();
-  if (event.httpMethod === 'GET') return loadAll(supabase);
+  if (event.httpMethod === 'GET') {
+    await ensureSeedVillages(supabase);
+    return loadAll(supabase);
+  }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
 
   let body;

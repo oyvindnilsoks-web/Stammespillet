@@ -1,6 +1,7 @@
 const { parseCookies } = require('./_lib/cookies');
 const { verifySessionToken, SESSION_COOKIE, withSessionRenewal } = require('./_lib/session');
 const { getSupabaseAdmin } = require('./_lib/supabaseAdmin');
+const { ensureSeedVillages } = require('./_lib/seedVillages');
 
 // Everything the game, the clan lexicon and the gallery show. It needs a login
 // and returns only what the teacher has approved. What the browser gets leaves
@@ -65,6 +66,7 @@ exports.handler = withSessionRenewal(async (event) => {
 
   try {
     const supabase = getSupabaseAdmin();
+    await ensureSeedVillages(supabase);
     const [tribes, characters, scenes, lexicon] = await Promise.all([
       supabase.from('tribes').select(TRIBE_COLUMNS).eq('status', 'approved').order('name'),
       supabase.from('characters').select(CHARACTER_COLUMNS).eq('status', 'approved').order('name'),
