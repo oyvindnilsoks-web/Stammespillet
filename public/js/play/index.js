@@ -8,6 +8,7 @@ import { ensureFigures, figureSheetUrl } from './figures.js';
 import { mappedVillages, villagersOf, ownVillagers, playerLook, allQuests, noticesFor } from './data.js';
 import { createWorldScene } from './world.js';
 import { createVillageScene } from './village.js';
+import { createHouseScene } from './house.js';
 import { preloadTerrain } from './terrain.js';
 import { RESOURCES, RESOURCE_IDS, bagTotal, bagText, BAG_SIZE, REGROW_MS } from './resources.js';
 import { homeVillage, currentGoal } from './guide.js';
@@ -85,6 +86,14 @@ function createProgress(state, save) {
       const now = Date.now();
       const kept = Object.entries(play.gathered || {}).filter(([, t]) => now - t < REGROW_MS);
       play.gathered = Object.fromEntries([...kept, [id, now]]);
+      progress.save();
+    },
+    // The own house: colours and furniture (see house.js).
+    house() {
+      return play.house ? JSON.parse(JSON.stringify(play.house)) : null;
+    },
+    setHouse(house) {
+      play.house = house;
       progress.save();
     },
     welcomed() {
@@ -175,7 +184,7 @@ export function startPlay(container, content, { state, save }) {
   container.innerHTML = `
     <div class="play">
       <div class="play-wrap" id="play-wrap"><div id="play-canvas"><p class="muted play-loading">Loading the world…</p></div><button type="button" class="play-fs" id="play-fs" title="Fullscreen (F)" aria-label="Fullscreen" hidden>⛶</button></div>
-      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel.</p>
+      <p class="muted play-help">Walk with the arrow keys or WASD, or tap where you want to go. You can swim across the sea and climb the mountains, but slowly. Walk onto a village to go inside. Press E to talk to a villager or read a sign. Walk down and out of a village to go back to the world.<br>Walk to trees, rocks, berries, fish and crystals to fill your basket, and give it to your village at the gate so it grows. Use the workshops by the villages to make planks, bread, bricks and tools. Follow the arrow to your goal. Press M for the map, and E at a waystone to travel. In your own village, go into your house (🏠) and make it nice.</p>
     </div>`;
 
   // Fullscreen for the game (the whole play area, with the windows on top of it): the
@@ -608,14 +617,14 @@ export function startPlay(container, content, { state, save }) {
         const poison = ctx.world && !ctx.world.paused ? `<span class="play-poison" title="How much of the world the poison covers">☠ <strong>${ctx.world.percent}%</strong></span>${ownShield === null ? '' : `<span class="play-poison" title="The shield of your village">🛡 <strong>${ownShield}</strong></span>`}` : '';
         const xpPart = ctx.xp ? `<span title="XP and rank">⭐ <strong>${ctx.xp.xp}</strong> XP · Rank <strong>${ctx.xp.rank.rank}</strong></span>` : '';
         const bag = progress.bag();
-        const basket = `<span class="play-basket${bagTotal(bag) >= BAG_SIZE ? ' full' : ''}" title="Your basket: ${bagTotal(bag)} of ${BAG_SIZE}">🧺 ${RESOURCE_IDS.map((id) => `${RESOURCES[id].emoji}<strong>${bag[id] || 0}</strong>`).join(' ')}</span>`;
+        const basket = `<span class="play-basket${bagTotal(bag) >= BAG_SIZE ? ' full' : ''}" title="Your basket: ${bagTotal(bag)} of ${BAG_SIZE}">🧺 ${RESOURCE_IDS.filter((id) => !RESOURCES[id].made || bag[id] > 0).map((id) => `<span title="${RESOURCES[id].name}">${RESOURCES[id].emoji}<strong>${bag[id] || 0}</strong></span>`).join(' ')}</span>`;
         ui.setHud(
           `<div class="hud-row">${picker}${xpPart}${poison}</div>
            <div class="hud-row">${basket}<span class="hud-small" title="Villages visited and villagers met">🏘 <strong>${visited}/${villages.length}</strong> · 🧑 <strong>${met}/${people.length}</strong></span></div>
            <div class="hud-row hud-buttons"><button type="button" class="play-quests-btn" id="play-map" title="The map (M)">🗺<span class="btn-label"> Map</span></button><button type="button" class="play-quests-btn" id="play-me" title="Me">🧍<span class="btn-label"> Me</span></button><button type="button" class="play-quests-btn" id="play-quests" title="Problems">📜<span class="btn-label"> Problems</span> <strong>${openQuests}</strong></button><button type="button" class="play-quests-btn" id="play-battle" title="Battle">⚔<span class="btn-label"> Battle</span></button><button type="button" class="play-quests-btn" id="play-backpack" title="Treasures">🎒<span class="btn-label"> Treasures</span></button></div>`
         );
         refreshMinimap();
-        if (!ctx.playerSpot) ctx.setGoal(currentGoal(ctx, null));
+        if (!ctx.playerSpot && !ctx.inHouse) ctx.setGoal(currentGoal(ctx, null));
       };
 
       wrap.querySelector('#play-hud').addEventListener('change', (e) => {
@@ -718,7 +727,7 @@ export function startPlay(container, content, { state, save }) {
         pixelArt: true,
         roundPixels: true,
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-        scene: [Boot, createWorldScene(Phaser, ctx), createVillageScene(Phaser, ctx)],
+        scene: [Boot, createWorldScene(Phaser, ctx), createVillageScene(Phaser, ctx), createHouseScene(Phaser, ctx)],
       });
       // A handle for testing in a browser (the game is not reachable from outside otherwise).
       container.querySelector('#play-canvas').__game = game;

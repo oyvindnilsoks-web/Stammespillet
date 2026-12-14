@@ -558,6 +558,35 @@ export function createUi(wrap) {
     },
 
     // Something the player finds or hears: a title, who it is for, and the text.
+    // A window of cards to pick one from: furniture for the house, colours.
+    // cards: [{ id, art (html), label, sub, disabled }]. onPick(id) can return
+    // a message to show (and the window stays open), or nothing to close it.
+    openPicker(title, subtitle, cards, onPick, closed) {
+      show(
+        `<div class="play-window-head">
+           <div><h2>${escapeHtml(title)}</h2><p class="muted">${escapeHtml(subtitle)}</p></div>
+           <button class="small-btn" data-close>Close</button>
+         </div>
+         <p class="picker-message" aria-live="polite"></p>
+         <div class="picker-grid">${cards
+           .map(
+             (c) =>
+               `<button type="button" class="picker-card${c.on ? ' on' : ''}" data-pick="${escapeHtml(c.id)}"${c.disabled ? ' aria-disabled="true"' : ''}>
+                  <span class="picker-art">${c.art || ''}</span><strong>${escapeHtml(c.label)}</strong>${c.sub ? `<small>${escapeHtml(c.sub)}</small>` : ''}
+                </button>`
+           )
+           .join('')}</div>`,
+        closed
+      );
+      overlay.querySelectorAll('[data-pick]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const message = onPick(b.dataset.pick);
+          if (message) overlay.querySelector('.picker-message').textContent = message;
+          else close();
+        })
+      );
+    },
+
     openNote(title, subtitle, body, closed) {
       show(
         `<div class="play-window-head">

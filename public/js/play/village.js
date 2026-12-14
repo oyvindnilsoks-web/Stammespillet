@@ -1,5 +1,6 @@
 import { figureFor, portraitOf, hashString, mulberry32, villagersOf, mediaOfTribe, questOf, allQuests, generatedTopics, councilView, buildingLook } from './data.js';
 import { sampleBiome } from './mask.js';
+import { homeVillage } from './guide.js';
 import { mediaUrl } from '../content.js';
 
 // Inside a village: a little drawn village with houses, trees and a square.
@@ -66,6 +67,7 @@ export function createVillageScene(Phaser, ctx) {
 
     init(data) {
       this.tribe = ctx.content.tribes.get(data.tribeId);
+      this.fromHouse = Boolean(data.fromHouse);
     }
 
     create() {
@@ -148,6 +150,30 @@ export function createVillageScene(Phaser, ctx) {
         this.blocks.push({ x: h.x * T, y: h.y * T + T * 0.6, w: 3 * T, h: 2.4 * T });
         mark(h.x, h.y, 3, 3);
       });
+
+      // The own house of the player, in the village they live in: go in and make it nice.
+      const home = homeVillage(ctx);
+      this.houseDoor = null;
+      if (home && home.tribe.id === tribe.id && houses.length && !shadow) {
+        const h = houses[hashString(String(ctx.progress.playingAs() || 'me')) % houses.length];
+        const doorX = h.x * T + T * 1.5;
+        const doorY = (h.y + 3) * T + 4;
+        this.houseDoor = { x: doorX, y: doorY + 20 };
+        const badge = this.add.text(doorX, h.y * T - 4, '🏠 You', { fontFamily: 'system-ui, sans-serif', fontSize: '16px', fontStyle: 'bold', color: '#fff7df', stroke: '#1b1712', strokeThickness: 5 }).setOrigin(0.5, 1).setDepth(8);
+        this.tweens.add({ targets: badge, y: badge.y - 6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.interactives.push({
+          kind: 'house',
+          x: doorX,
+          y: doorY,
+          hint: '🏠 Your house: go in (E or click here)',
+          sprite: badge,
+          open: () => {
+            this.leaving = true;
+            this.cameras.main.fadeOut(250, 0, 0, 0);
+            this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('House', { tribeId: tribe.id }));
+          },
+        });
+      }
 
       // The known buildings the text talks about, left and right of the square.
       const spots = [{ x: 4.6 * T, by: 9.3 * T, tiles: [3, 6] }, { x: 17 * T, by: 9.3 * T, tiles: [16, 6] }];
@@ -281,8 +307,8 @@ export function createVillageScene(Phaser, ctx) {
       this.time.addEvent({ delay: 2000, loop: true, callback: showLevel });
 
       // The figure.
-      const px = 10.5 * T + 0;
-      const py = (ROWS - 1.2) * T;
+      const px = this.fromHouse && this.houseDoor ? this.houseDoor.x : 10.5 * T + 0;
+      const py = this.fromHouse && this.houseDoor ? this.houseDoor.y : (ROWS - 1.2) * T;
       this.shadow = this.add.ellipse(px, py, 28, 10, 0x000000, 0.35).setDepth(5);
       this.player = this.add.sprite(px, py, ctx.look.texture, ctx.look.frame).setOrigin(0.5, 1).setScale(SCALE).setDepth(6);
       this.lookKey = ctx.look.key;

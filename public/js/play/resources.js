@@ -11,8 +11,49 @@ export const RESOURCES = {
   stone: { emoji: '🪨', name: 'Stone', no: 'stein' },
   food: { emoji: '🍓', name: 'Food', no: 'mat' },
   crystal: { emoji: '💎', name: 'Crystal', no: 'krystall' },
+  // Made in the workshops from the things above.
+  planks: { emoji: '🪚', name: 'Planks', no: 'planker', made: true },
+  bricks: { emoji: '🧱', name: 'Bricks', no: 'murstein', made: true },
+  bread: { emoji: '🍞', name: 'Bread', no: 'brød', made: true },
+  tools: { emoji: '🔨', name: 'Tools', no: 'verktøy', made: true },
 };
 export const RESOURCE_IDS = Object.keys(RESOURCES);
+export const RAW_IDS = RESOURCE_IDS.filter((id) => !RESOURCES[id].made);
+
+// The workshops by each village: one thing in, a better thing out. A workshop
+// opens when the village has reached its level. Tools need planks, so the
+// sawmill comes first, as in a real village.
+export const WORKSHOPS = [
+  { id: 'sawmill', key: 'w_sawmill', name: 'Sawmill', level: 2, takes: { wood: 3 }, makes: { planks: 2 } },
+  { id: 'bakery', key: 'w_bakery', name: 'Bakery', level: 2, takes: { food: 3 }, makes: { bread: 2 } },
+  { id: 'mason', key: 'w_mason', name: 'Stonemason', level: 3, takes: { stone: 3 }, makes: { bricks: 2 } },
+  { id: 'smithy', key: 'w_smithy', name: 'Smithy', level: 4, takes: { planks: 2, crystal: 1 }, makes: { tools: 1 } },
+];
+
+// The workshop that makes a thing.
+export function workshopFor(id) {
+  return WORKSHOPS.find((w) => w.makes[id]) || null;
+}
+
+// "3 🪵" for a set of things.
+export function itemsText(items) {
+  return Object.entries(items).map(([id, n]) => `${n} ${RESOURCES[id].emoji}`).join(' + ');
+}
+
+// True if the bag has all of these.
+export function bagHas(bag, items) {
+  return Object.entries(items).every(([id, n]) => (bag[id] || 0) >= n);
+}
+
+// Makes a thing once: takes from the bag and adds what is made. The bag gets
+// smaller or stays the same size, so it is never too full. Returns false if
+// something is missing.
+export function craft(bag, workshop) {
+  if (!bagHas(bag, workshop.takes)) return false;
+  for (const [id, n] of Object.entries(workshop.takes)) bag[id] -= n;
+  for (const [id, n] of Object.entries(workshop.makes)) bag[id] = (bag[id] || 0) + n;
+  return true;
+}
 
 // The places to gather from: what they give, where they are, how many.
 const NODES = [

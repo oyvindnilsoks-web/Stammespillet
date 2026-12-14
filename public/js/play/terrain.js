@@ -21,7 +21,8 @@ export const TERRAIN_TEXTURES = ['grass', 'sand', 'water', 'snow', 'forest', 'di
 export function preloadTerrain(scene) {
   for (const name of TERRAIN_TEXTURES) scene.load.image('t_' + name, `/assets/world/t_${name}.webp`);
   for (const name of [...DECOR_KEYS, 'v1', 'v2', 'v3', 'v4', 'v5', 'vshadow', 'waystone', 'chest']) scene.load.image('d_' + name, `/assets/world/${name}.webp`);
-  for (const name of ['r_wood', 'r_stone', 'r_berries', 'r_fish', 'r_crystal']) scene.load.image(name, `/assets/world/${name}.webp`);
+  for (const name of ['r_wood', 'r_stone', 'r_berries', 'r_fish', 'r_crystal', 'r_planks', 'r_bricks', 'r_bread', 'r_tools', 'w_sawmill', 'w_bakery', 'w_mason', 'w_smithy']) scene.load.image(name, `/assets/world/${name}.webp`);
+  for (const name of ['bed', 'table', 'chair', 'rug', 'lamp', 'plant', 'shelf', 'fireplace', 'petbed', 'chest', 'banner', 'window']) scene.load.image('f_' + name, `/assets/world/f_${name}.webp`);
 }
 
 // ---- what kind of ground ----

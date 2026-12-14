@@ -3,7 +3,7 @@ import { shieldOf, isEnemy, villagersOf, PLAYER_FRAME, allQuests, mulberry32, ha
 import { mediaUrl } from '../content.js';
 import { GAMES, placeMinigames, nearestGame, startStarRun, tickStarRun } from './minigames.js';
 import { WORLD_W, WORLD_H, CELL, buildBiomes, buildRoads, createGround, createDecor, makeGroundAt } from './terrain.js';
-import { RESOURCES, placeResources, addToBag, bagTotal, BAG_SIZE, REGROW_MS } from './resources.js';
+import { RESOURCES, placeResources, addToBag, bagTotal, BAG_SIZE, REGROW_MS , WORKSHOPS, craft, bagHas, itemsText } from './resources.js';
 import { currentGoal } from './guide.js';
 
 // The world: a big landscape made from the painted map (ten times the area it
@@ -58,6 +58,7 @@ export function createWorldScene(Phaser, ctx) {
       this.groundAt = makeGroundAt(ctx.ground);
 
       this.initVillages();
+      this.initWorkshops();
       this.initPoison(W, H);
       this.initQuestItems();
       this.gameSpots = placeMinigames(this, ctx);
@@ -66,6 +67,7 @@ export function createWorldScene(Phaser, ctx) {
       const clear = (x, y, size = 60) =>
         this.signs.some((s) => Math.hypot(x - s.x, y - (s.y - 20)) < s.size * 0.62) ||
         this.signs.some((s) => Math.hypot(x - s.stoneX, y - s.stoneY) < 70) ||
+        this.workshops.some((w) => Math.hypot(x - w.x, y - (w.y - 30)) < 105) ||
         (this.gameSpots || []).some((g) => Math.hypot(x - g.x, y - g.y) < 90) ||
         (this.nodes || []).some((n) => Math.hypot(x - n.x, y - n.y) < size);
       this.decor = createDecor(this, ctx.ground, (x, y) => clear(x, y, 70));
@@ -238,6 +240,7 @@ export function createWorldScene(Phaser, ctx) {
         sign.label.setY(sign.y + sign.size * 0.18);
         sign.shieldImage?.setY(sign.y - sign.size * 0.55);
       }
+      this.updateWorkshops?.();
     }
 
     // A spot just south of a village, outside it.
@@ -265,11 +268,93 @@ export function createWorldScene(Phaser, ctx) {
       });
     }
 
+    // ---- workshops ----
+
+    // Four workshops around every village (not the evil ones). They are always
+    // there, so the students can see what comes next, but open only when the
+    // village reaches their level.
+    initWorkshops() {
+      this.workshops = [];
+      for (const sign of this.signs) {
+        if (sign.shadow) continue;
+        const rand = mulberry32(hashString('workshops:' + sign.village.tribe.id));
+        let angle = rand() * Math.PI * 2;
+        for (const w of WORKSHOPS) {
+          let spot = null;
+          for (let tries = 0; tries < 24 && !spot; tries++) {
+            const r = 255 + (tries % 3) * 45;
+            const x = sign.x + Math.cos(angle) * r;
+            const y = sign.y + Math.sin(angle) * r * 0.8 + 30;
+            angle += 0.55;
+            const free =
+              this.walkable(x, y) &&
+              this.walkable(x, y - 60) &&
+              this.groundAtCell(x, y) !== 'road' &&
+              Math.hypot(x - sign.stoneX, y - sign.stoneY) > 130 &&
+              !this.signs.some((o) => o !== sign && Math.hypot(x - o.x, y - o.y) < 330) &&
+              !this.workshops.some((o) => Math.hypot(x - o.x, y - o.y) < 170);
+            if (free) spot = { x, y };
+          }
+          if (!spot) continue;
+          angle += 0.9;
+          const image = this.add.image(spot.x, spot.y, w.key).setOrigin(0.5, 0.85).setDepth(spot.y);
+          image.setScale(150 / Math.max(image.width, image.height));
+          const label = this.add
+            .text(spot.x, spot.y + 8, '', { fontFamily: 'system-ui, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#fff7df', stroke: '#1b1712', strokeThickness: 5, align: 'center' })
+            .setOrigin(0.5, 0)
+            .setDepth(LABEL_DEPTH - 2);
+          this.workshops.push({ ...w, workshop: w, sign, x: spot.x, y: spot.y, image, label, open: null });
+        }
+      }
+      this.updateWorkshops();
+    }
+
+    // Open or closed, from the level of the village.
+    updateWorkshops() {
+      const villages = (ctx.world && ctx.world.villages) || {};
+      for (const ws of this.workshops || []) {
+        const level = (villages[ws.sign.village.tribe.id] && villages[ws.sign.village.tribe.id].level) || 1;
+        const open = level >= ws.level;
+        if (ws.open === open) continue;
+        ws.open = open;
+        ws.image.setAlpha(open ? 1 : 0.45);
+        if (open) ws.image.clearTint();
+        else ws.image.setTint(0x8a8a8a);
+        ws.label.setText(open ? `${ws.name}\n${itemsText(ws.takes)} ➜ ${itemsText(ws.makes)}` : `🔒 ${ws.name}\nat ${'★'.repeat(ws.level)}`);
+      }
+    }
+
+    nearestWorkshop() {
+      const p = this.player;
+      return (this.workshops || []).find((w) => Math.hypot(p.x - w.x, p.y - (w.y + 10)) < 95) || null;
+    }
+
+    useWorkshop(ws) {
+      if (!ws.open) {
+        this.floatText(ws.x, ws.y - 120, `Opens when ${ws.sign.village.tribe.name} has ${'★'.repeat(ws.level)}`, '#ffd0a0');
+        return;
+      }
+      const bag = ctx.progress.bag();
+      if (!craft(bag, ws.workshop)) {
+        this.floatText(ws.x, ws.y - 120, `You need ${itemsText(ws.takes)}`, '#ffb0a0');
+        return;
+      }
+      ctx.progress.setBag(bag);
+      this.tweens.add({ targets: ws.image, scaleY: ws.image.scaleY * 0.92, scaleX: ws.image.scaleX * 1.05, duration: 120, yoyo: true, repeat: 1 });
+      for (let i = 0; i < 4; i++) {
+        const puff = this.add.ellipse(ws.x + (i - 1.5) * 14, ws.y - 110, 22, 22, 0xffffff, 0.7).setDepth(ws.y + 1);
+        this.tweens.add({ targets: puff, y: puff.y - 50 - i * 8, alpha: 0, scale: 1.8, duration: 700 + i * 80, onComplete: () => puff.destroy() });
+      }
+      this.floatText(ws.x, ws.y - 120, `+${itemsText(ws.makes)} ${Object.keys(ws.makes).map((id) => RESOURCES[id].name).join(' ')}`, '#fff3b0');
+      ctx.refreshHud();
+    }
+
     // ---- gathering ----
 
     initResources() {
       const isClear = (x, y) =>
         !this.signs.some((s) => Math.hypot(x - s.x, y - s.y) < 300) &&
+        !this.workshops.some((w) => Math.hypot(x - w.x, y - w.y) < 140) &&
         !(this.gameSpots || []).some((g) => Math.hypot(x - g.x, y - g.y) < 120) &&
         this.groundAtCell(x, y) !== 'road';
       const ground = (x, y) => this.groundAtCell(x, y);
@@ -840,12 +925,21 @@ export function createWorldScene(Phaser, ctx) {
       const runText = this.starRun ? tickStarRun(this) : null;
       const game = !open && !this.starRun ? nearestGame(this, this.gameSpots || []) : null;
       const stone = !open && !this.starRun ? this.nearestWaystone() : null;
+      const shop = !open && !this.starRun && !stone ? this.nearestWorkshop() : null;
       this.action = null;
       if (runText) ctx.ui.setPrompt(runText, null);
       else if (near && !open) ctx.ui.setPrompt(`💬 Talk to ${near.name} (T or click here). B is a word battle.`, () => this.talk(near));
       else if (stone) {
         this.action = () => ctx.openMap?.(true);
         ctx.ui.setPrompt('🪨 Waystone: press E or click here to travel to a village you have visited', this.action);
+      } else if (shop) {
+        this.action = () => this.useWorkshop(shop);
+        ctx.ui.setPrompt(
+          shop.open
+            ? `${shop.name}: press E or click here to make ${itemsText(shop.makes)} from ${itemsText(shop.takes)}${bagHas(ctx.progress.bag(), shop.takes) ? '' : ' (you need more)'}`
+            : `🔒 The ${shop.name} opens when ${shop.sign.village.tribe.name} has ${'★'.repeat(shop.level)}`,
+          this.action
+        );
       } else if (game) {
         this.action = () => this.playGame(game);
         ctx.ui.setPrompt(`${GAMES[game.game].emoji} ${GAMES[game.game].name}: press E or click here to play`, this.action);

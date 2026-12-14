@@ -1,5 +1,5 @@
 import { allQuests, ownVillagers } from './data.js';
-import { RESOURCES, RESOURCE_IDS, bagTotal, BAG_SIZE } from './resources.js';
+import { RESOURCES, RESOURCE_IDS, WORKSHOPS, bagTotal, bagHas, itemsText, BAG_SIZE } from './resources.js';
 
 // The goal: one thing at a time, so the game is easy to follow. It is shown in
 // the corner, and an arrow on the screen points the way. The order: take a full
@@ -39,6 +39,24 @@ export function currentGoal(ctx, scene) {
   const H = scene ? scene.worldH : 1;
   const at = (v) => ({ x: v.fx * W, y: v.fy * H });
 
+  // The basket has what a workshop needs to make something the village needs:
+  // make it first, so the village gets planks and not only wood.
+  const needs = home ? stillNeeds(ctx, home.tribe.id) : null;
+  const homeLevel = (home && ctx.world && ctx.world.villages && ctx.world.villages[home.tribe.id] && ctx.world.villages[home.tribe.id].level) || 1;
+  if (needs) {
+    const ws = WORKSHOPS.find((w) => w.level <= homeLevel && Object.keys(w.makes).some((id) => needs[id] > (bag[id] || 0)) && bagHas(bag, w.takes));
+    if (ws) {
+      const spot = scene && (scene.workshops || []).find((x) => x.id === ws.id && x.sign.village.tribe.id === home.tribe.id);
+      return {
+        icon: '🔨',
+        text: `Take ${itemsText(ws.takes)} to the ${ws.name} by ${home.tribe.name} and make ${itemsText(ws.makes)}.`,
+        short: ws.name,
+        brief: `Make ${itemsText(ws.makes)} at the ${ws.name}`,
+        ...(spot ? { x: spot.x, y: spot.y } : {}),
+      };
+    }
+  }
+
   if (home && bagTotal(bag) >= Math.min(BRING_HOME_AT, BAG_SIZE)) {
     return { icon: '🏠', text: `Your basket is ${bagTotal(bag) >= BAG_SIZE ? 'full' : 'heavy'}! Take it home to ${home.tribe.name} and give it to the village.`, short: home.tribe.name, ...at(home) };
   }
@@ -61,14 +79,23 @@ export function currentGoal(ctx, scene) {
   }
 
   if (home) {
-    const needs = stillNeeds(ctx, home.tribe.id);
     if (needs) {
       const list = Object.entries(needs).map(([id, n]) => `${n} ${RESOURCES[id].emoji}`).join(' ');
+      // Things to gather: what the village needs, and what the workshops need
+      // to make the rest.
+      const wanted = new Set(Object.keys(needs));
+      const made = [];
+      for (const w of WORKSHOPS) {
+        if (w.level > homeLevel || !Object.keys(w.makes).some((id) => needs[id])) continue;
+        made.push(w);
+        for (const id of Object.keys(w.takes)) wanted.add(id);
+      }
+      const how = made.length ? ` Make ${made.map((w) => `${itemsText(w.makes)} at the ${w.name}`).join(', ')}.` : '';
       // The arrow points to the nearest place that gives something the village needs.
-      const node = scene ? nearestOf((scene.nodes || []).filter((n) => !n.away && needs[n.kind]), scene.player) : null;
+      const node = scene ? nearestOf((scene.nodes || []).filter((n) => !n.away && wanted.has(n.kind)), scene.player) : null;
       return {
         icon: '🏗',
-        text: `Help ${home.tribe.name} grow! It needs ${list}. Walk over things to pick them up.`,
+        text: `Help ${home.tribe.name} grow! It needs ${list}.${how} Walk over things to pick them up.`,
         short: node ? `${RESOURCES[node.kind].emoji}` : '',
         brief: `Gather ${list}`,
         ...(node ? { x: node.x, y: node.y } : {}),

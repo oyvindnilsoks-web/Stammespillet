@@ -5,15 +5,16 @@
 // from the sum of everything given to it. Nothing is spent: a village never
 // goes down a level.
 
-const RESOURCE_IDS = ['wood', 'stone', 'food', 'crystal'];
+// The last four are made in the workshops by the villages (see the game's resources.js).
+const RESOURCE_IDS = ['wood', 'stone', 'food', 'crystal', 'planks', 'bricks', 'bread', 'tools'];
 
 // What a village needs in all to reach each level. Level 1 is a camp.
 const LEVELS = [
   { level: 1, name: 'Camp', needs: {} },
   { level: 2, name: 'Hamlet', needs: { wood: 15, food: 10 } },
-  { level: 3, name: 'Village', needs: { wood: 40, stone: 25, food: 30 } },
-  { level: 4, name: 'Town', needs: { wood: 80, stone: 60, food: 60, crystal: 8 } },
-  { level: 5, name: 'Great town', needs: { wood: 150, stone: 120, food: 110, crystal: 25 } },
+  { level: 3, name: 'Village', needs: { wood: 30, stone: 20, food: 20, planks: 10, bread: 6 } },
+  { level: 4, name: 'Town', needs: { wood: 50, stone: 40, food: 30, crystal: 8, planks: 30, bricks: 20, bread: 20 } },
+  { level: 5, name: 'Great town', needs: { wood: 80, stone: 60, food: 50, crystal: 20, planks: 60, bricks: 50, bread: 40, tools: 10 } },
 ];
 
 // One delivery holds at most a full backpack, and a student can give at most
@@ -23,7 +24,7 @@ const MAX_PER_DAY = 400;
 const MIN_SECONDS_BETWEEN = 20;
 
 function emptyStock() {
-  return { wood: 0, stone: 0, food: 0, crystal: 0 };
+  return Object.fromEntries(RESOURCE_IDS.map((id) => [id, 0]));
 }
 
 function meets(stock, needs) {
