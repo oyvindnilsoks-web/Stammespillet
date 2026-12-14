@@ -140,6 +140,7 @@ export function createHouseScene(Phaser, ctx) {
 
     init(data) {
       this.tribe = ctx.content.tribes.get(data.tribeId);
+      this.door = data.door || null;
     }
 
     create() {
@@ -189,6 +190,17 @@ export function createHouseScene(Phaser, ctx) {
         ctx.ui.setPrompt(null);
       });
       this.cameras.main.fadeIn(300, 0, 0, 0);
+      // The others in the village see the student standing at the house door while
+      // they are inside, instead of losing them.
+      if (this.door && this.tribe && ctx.presence?.village) {
+        const beat = () => {
+          const look = ctx.look.texture === 'figures' ? ctx.look.frame : null;
+          ctx.presence.village(this.tribe.id, this.door.fx, this.door.fy, look).catch(() => {});
+        };
+        beat();
+        const timer = setInterval(beat, 3000);
+        this.events.once('shutdown', () => clearInterval(timer));
+      }
       // No goal box in the house: it would cover the room.
       ctx.inHouse = true;
       ctx.setGoal?.(null);

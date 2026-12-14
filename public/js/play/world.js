@@ -459,7 +459,7 @@ export function createWorldScene(Phaser, ctx) {
       if (bagTotal(bag) >= bagCapacity()) {
         if (!this.fullToldAt || this.time.now - this.fullToldAt > 6000) {
           this.fullToldAt = this.time.now;
-          this.floatText(node.x, node.y - 70, 'Basket full! Take it home.', '#ffb0a0');
+          this.floatText(node.x, node.y - 70, 'Basket full! Give it to your village.', '#ffb0a0');
         }
         return;
       }
