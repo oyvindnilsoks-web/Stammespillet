@@ -266,10 +266,19 @@ export function createVillageScene(Phaser, ctx) {
       }
 
       // The name of the village.
-      this.add
-        .text(16, 12, tribe.name, { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#f2e9da', stroke: '#1b1712', strokeThickness: 6 })
+      // The name of the village and its level (it grows with what its villagers gather).
+      const banner = this.add
+        .text(this.cameras.main.width / 2, 10, tribe.name, { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#f2e9da', stroke: '#1b1712', strokeThickness: 6 })
+        .setOrigin(0.5, 0)
         .setScrollFactor(0)
         .setDepth(20);
+      const showLevel = () => {
+        const built = ctx.world && ctx.world.villages && ctx.world.villages[tribe.id];
+        const level = Math.min(5, Math.max(1, (built && built.level) || 1));
+        banner.setText(`${tribe.name}  ${'★'.repeat(level)}${'☆'.repeat(5 - level)}`);
+      };
+      showLevel();
+      this.time.addEvent({ delay: 2000, loop: true, callback: showLevel });
 
       // The figure.
       const px = 10.5 * T + 0;
@@ -712,7 +721,9 @@ export function createVillageScene(Phaser, ctx) {
       if (!this.locked && p.y >= this.worldH - 6) {
         this.leaving = true;
         ctx.ui.setPrompt(null);
-        this.scene.start('World', { from: this.tribe.id });
+        this.cameras.main.fadeOut(250, 0, 0, 0);
+        this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('World', { from: this.tribe.id }));
+        this.locked = true;
         return;
       }
 

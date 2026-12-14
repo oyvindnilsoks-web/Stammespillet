@@ -18,6 +18,8 @@ export function createUi(wrap) {
   wrap.insertAdjacentHTML(
     'beforeend',
     `<div class="play-hud" id="play-hud" aria-live="polite"></div>
+     <button type="button" class="play-minimap" id="play-minimap" title="The map (M)" aria-label="Open the map"><span class="mm-dots"></span><span class="mm-you"></span></button>
+     <div class="play-goal" id="play-goal" hidden></div>
      <button type="button" class="play-prompt" id="play-prompt" hidden></button>
      <div class="play-council-bar" id="play-council-bar" hidden></div>
      <div class="play-overlay" id="play-overlay" hidden role="dialog" aria-modal="true"></div>`
@@ -28,6 +30,10 @@ export function createUi(wrap) {
     if (e.target.closest('button') && onCouncilBar) onCouncilBar();
   });
   const hud = wrap.querySelector('#play-hud');
+  const minimap = wrap.querySelector('#play-minimap');
+  const goalBox = wrap.querySelector('#play-goal');
+  let onMinimap = null;
+  minimap.addEventListener('click', () => onMinimap && onMinimap());
   const prompt = wrap.querySelector('#play-prompt');
   const overlay = wrap.querySelector('#play-overlay');
   let onClose = null;
@@ -114,6 +120,91 @@ export function createUi(wrap) {
       prompt.hidden = false;
     },
 
+    // The small map in the corner: the painted map, the villages and where the player is.
+    setMinimap(mapUrl, villages, onClick) {
+      minimap.style.backgroundImage = `url('${mapUrl}')`;
+      minimap.querySelector('.mm-dots').innerHTML = villages
+        .map((v) => `<i class="mm-dot${v.home ? ' home' : ''}${v.shadow ? ' shadow' : ''}${v.visited ? ' seen' : ''}" style="left:${(v.fx * 100).toFixed(2)}%;top:${(v.fy * 100).toFixed(2)}%"></i>`)
+        .join('');
+      onMinimap = onClick;
+    },
+    setMinimapSpot(fx, fy) {
+      const you = minimap.querySelector('.mm-you');
+      you.style.left = `${(fx * 100).toFixed(2)}%`;
+      you.style.top = `${(fy * 100).toFixed(2)}%`;
+    },
+
+    // The goal in the corner: { icon, text }, or null.
+    setGoal(goal) {
+      if (!goal) {
+        goalBox.hidden = true;
+        return;
+      }
+      const html = `<span class="goal-icon">${goal.icon || '⭐'}</span><span><small>Goal</small><span class="goal-long">${escapeHtml(goal.text)}</span><span class="goal-short">${escapeHtml(goal.brief || (goal.short ? `➜ ${goal.short}` : goal.text))}</span></span>`;
+      if (goalBox.dataset.html !== html) {
+        goalBox.innerHTML = html;
+        goalBox.dataset.html = html;
+      }
+      goalBox.hidden = false;
+    },
+
+    // The big map: every village, where the player is and the goal. From a waystone the
+    // villages the player has been to can be clicked to travel there.
+    // villages: [{ id, name, fx, fy, level, visited, home, shadow }]
+    openWorldMap({ mapUrl, villages, you, goal, travel }, closed) {
+      const pin = (v) => {
+        const can = travel && v.visited && !v.here;
+        const tag = can ? 'button' : 'span';
+        return `<${tag} class="map-pin${v.home ? ' home' : ''}${v.shadow ? ' shadow' : ''}${v.visited ? ' seen' : ''}${can ? ' can' : ''}" ${can ? `data-travel="${escapeHtml(v.id)}" type="button"` : ''} style="left:${(v.fx * 100).toFixed(2)}%;top:${(v.fy * 100).toFixed(2)}%">
+            <b>${v.home ? '🏠' : v.shadow ? '💀' : v.visited ? '✓' : '?'}</b><span>${escapeHtml(v.name)} ${'★'.repeat(v.level || 1)}</span></${tag}>`;
+      };
+      show(
+        `<div class="play-window-head"><div><h2>🗺 The map</h2><p class="muted">${travel ? 'You are at a waystone. Click a village you have visited (✓) to travel there.' : 'Find a waystone 🪨 next to a village to travel fast. Press M to open the map.'}</p></div><button class="small-btn" data-close>Close</button></div>
+         <div class="world-map" style="background-image:url('${mapUrl}')">
+           ${villages.map(pin).join('')}
+           ${goal && Number.isFinite(goal.fx) ? `<i class="map-goal" style="left:${(goal.fx * 100).toFixed(2)}%;top:${(goal.fy * 100).toFixed(2)}%" title="Your goal"></i>` : ''}
+           ${you ? `<i class="map-you" style="left:${(you.fx * 100).toFixed(2)}%;top:${(you.fy * 100).toFixed(2)}%" title="You are here"></i>` : ''}
+         </div>
+         <p class="muted map-legend"><span class="map-you-key"></span> You · 🏠 your village · ✓ visited · ? not visited yet · ★ the level of a village</p>`,
+        closed
+      );
+      overlay.firstElementChild.classList.add('wide-window');
+      overlay.querySelectorAll('[data-travel]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          onClose = null;
+          close();
+          travel(btn.dataset.travel);
+        })
+      );
+    },
+
+    // The first time: what the game is about, in three short steps.
+    openWelcome(steps, closed) {
+      let i = 0;
+      const draw = () => {
+        const step = steps[i];
+        overlay.querySelector('#welcome').innerHTML = `
+          <div class="welcome-art">${step.art}</div>
+          <h2>${escapeHtml(step.title)}</h2>
+          <p class="play-text">${text(step.text)}</p>
+          <div class="welcome-dots">${steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+          <div class="play-actions">${i > 0 ? '<button class="small-btn" data-back>Back</button>' : ''}<button class="choice-btn" data-next>${i < steps.length - 1 ? 'Next' : "Let's play!"}</button></div>`;
+        overlay.querySelector('[data-next]').addEventListener('click', () => {
+          if (i < steps.length - 1) {
+            i++;
+            draw();
+          } else close();
+        });
+        overlay.querySelector('[data-back]')?.addEventListener('click', () => {
+          i--;
+          draw();
+        });
+        overlay.querySelector('[data-next]').focus();
+      };
+      show('<div class="welcome" id="welcome"></div>', closed);
+      draw();
+    },
+
     // Talking to a villager: ask a question, read the answer.
     openVillager(villager, tribe, frame, drawingUrl, closed, extraTopics = []) {
       const topics = [...dialogTopics(villager), ...extraTopics];
@@ -143,7 +234,7 @@ export function createUi(wrap) {
 
     // Walking onto a village on the map: a short introduction and the choice to
     // go in. A village the player's own is at war with stays closed.
-    openVillageGate(tribe, shieldUrl, summary, villagers, enemy, enter, closed) {
+    openVillageGate(tribe, shieldUrl, summary, villagers, enemy, enter, closed, home = null) {
       show(
         `<div class="play-window-head">
            ${shieldUrl ? `<img class="play-shield" src="${escapeHtml(shieldUrl)}" alt="">` : ''}
@@ -151,6 +242,7 @@ export function createUi(wrap) {
          </div>
          ${enemy ? '<p class="play-closed">⚔ Your village is at war with this village. The gate is closed and you cannot go in.</p>' : ''}
          ${summary ? `<div class="play-answer"><p class="play-text">${text(summary)}</p></div>` : ''}
+         ${home ? `<div class="home-panel" id="home-panel">${home.html()}</div>` : ''}
          <div class="play-actions">
            ${enemy ? '' : '<button class="choice-btn" data-enter>Go in</button>'}
            <button class="small-btn" data-close>${enemy ? 'Turn back' : 'Stay outside'}</button>
@@ -158,6 +250,20 @@ export function createUi(wrap) {
         closed
       );
       if (tribe.charter_type === 'shadow') overlay.firstElementChild.classList.add('dark');
+      // The own village: give what is in the basket.
+      const wireHome = () => {
+        const btn = overlay.querySelector('[data-give]');
+        btn?.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.textContent = 'Giving…';
+          const message = await home.give();
+          const panel = overlay.querySelector('#home-panel');
+          if (!panel) return;
+          panel.innerHTML = home.html(message);
+          wireHome();
+        });
+      };
+      if (home) wireHome();
       overlay.querySelector('[data-enter]')?.addEventListener('click', () => {
         onClose = null;
         close();
@@ -554,6 +660,8 @@ export function createUi(wrap) {
       document.removeEventListener('keydown', onKey);
       hud.remove();
       prompt.remove();
+      minimap.remove();
+      goalBox.remove();
       overlay.remove();
     },
   };

@@ -557,6 +557,7 @@ main.wide { max-width: 1000px; }
 #play-canvas { position: absolute; inset: 0; }
 .play-fs { position: absolute; right: 0.5rem; bottom: 0.5rem; z-index: 5; width: 2.2rem; height: 2.2rem; font-size: 1.2rem; line-height: 1; border: 1px solid var(--accent); border-radius: 8px; background: rgba(27, 23, 18, 0.85); color: var(--text); cursor: pointer; }
 .play-fs:hover { background: var(--accent); color: var(--bg); }
+.play-wrap:fullscreen .world-map { width: min(100%, calc((100vh - 12rem) * 1.32)); }
 .play-wrap:fullscreen { max-width: none; width: 100vw; height: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; }
 #play-canvas canvas { display: block; }
 .play-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
@@ -569,16 +570,123 @@ main.wide { max-width: 1000px; }
   right: 0.5rem;
   z-index: 5;
   display: flex;
-  gap: 1rem;
-  padding: 0.35rem 0.7rem;
-  background: rgba(27, 23, 18, 0.85);
-  border-radius: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  max-width: calc(100% - 13rem);
   font-family: system-ui, sans-serif;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--muted-text);
   pointer-events: none;
 }
+.play-hud .hud-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.35rem 0.8rem; padding: 0.3rem 0.65rem; background: rgba(27, 23, 18, 0.82); border-radius: 10px; }
+.play-hud .hud-buttons { background: none; padding: 0; gap: 0.35rem; }
+.play-hud .hud-small { font-size: 0.75rem; }
 .play-hud strong { color: var(--text); }
+.play-hud button, .play-hud select { pointer-events: auto; }
+.play-hud .play-quests-btn { font-size: 0.85rem; padding: 0.3rem 0.65rem; border-radius: 999px; background: rgba(27, 23, 18, 0.88); }
+.play-basket { font-size: 1rem; letter-spacing: 0.02em; }
+.play-basket strong { margin: 0 0.35rem 0 0.1rem; }
+.play-basket.full { color: #ffb0a0; animation: basket-full 1s ease-in-out infinite alternate; }
+@keyframes basket-full { from { opacity: 0.6; } to { opacity: 1; } }
+
+/* The small map in the top left corner, and the goal under it. */
+.play-minimap {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 5;
+  width: 11.5rem;
+  aspect-ratio: 1400 / 1059;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: #1b1712 center / 100% 100% no-repeat;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  overflow: hidden;
+}
+.play-minimap .mm-dots, .play-minimap .mm-you { position: absolute; inset: 0; }
+.mm-dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #d9d2c3; border: 1px solid #1b1712; }
+.mm-dot.seen { background: #8fd18f; }
+.mm-dot.shadow { background: #b070c0; }
+.mm-dot.home { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; background: #ffd24a; }
+.play-minimap .mm-you { inset: auto; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #ff5a4a; border: 2px solid #fff; box-shadow: 0 0 0 3px rgba(255, 90, 74, 0.35); animation: you-pulse 1.2s ease-in-out infinite; }
+@keyframes you-pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 90, 74, 0.1); } }
+.play-goal {
+  position: absolute;
+  top: calc(0.5rem + 11.5rem * 1059 / 1400 + 0.5rem);
+  left: 0.5rem;
+  z-index: 5;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  width: 15rem;
+  padding: 0.5rem 0.7rem;
+  background: rgba(27, 23, 18, 0.88);
+  border: 1px solid #ffe28a;
+  border-radius: 10px;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--text);
+  pointer-events: none;
+}
+.play-goal small { display: block; color: #ffe28a; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.68rem; font-weight: 700; }
+.play-goal .goal-icon { font-size: 1.5rem; line-height: 1; }
+
+/* The big map. */
+.play-window.wide-window { width: min(980px, 100%); }
+.world-map { position: relative; width: min(100%, calc((100vh - 22rem) * 1.32)); min-width: min(100%, 300px); margin: 0 auto; aspect-ratio: 1400 / 1059; background: center / 100% 100% no-repeat; border-radius: 8px; }
+.map-pin { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0; border: 0; background: none; color: #fff7df; font: 600 0.78rem system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
+.map-pin b { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #5d5346; border: 2px solid #1b1712; font-size: 0.85rem; text-shadow: none; }
+.map-pin.seen b { background: #4f8a4f; }
+.map-pin.home b { background: #e6b422; }
+.map-pin.shadow b { background: #6a3a7a; }
+.map-pin.can { cursor: pointer; }
+.map-pin.can b { box-shadow: 0 0 0 3px #7fd8ff; animation: you-pulse 1.4s infinite; }
+.map-pin.can:hover span { color: #7fd8ff; }
+.map-you { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #ff5a4a; border: 3px solid #fff; animation: you-pulse 1.2s ease-in-out infinite; }
+.map-goal { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px dashed #ffe28a; border-radius: 50%; }
+.map-legend { font-size: 0.85rem; margin: 0; }
+.map-you-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff5a4a; border: 2px solid #fff; vertical-align: middle; }
+
+/* The own village at its gate. */
+.home-panel { padding: 0.8rem 1rem; background: var(--bg); border: 1px solid #e6b422; border-radius: 10px; }
+.home-panel h3 { margin: 0 0 0.3rem; color: #ffd24a; }
+.home-needs { list-style: none; margin: 0.4rem 0; padding: 0; display: grid; gap: 0.35rem; }
+.home-needs li { display: grid; grid-template-columns: 7rem 1fr 4.5rem; align-items: center; gap: 0.6rem; }
+.home-needs strong { text-align: right; }
+.home-bar { height: 0.7rem; background: #3a332a; border-radius: 999px; overflow: hidden; }
+.home-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8fd18f, #ffd24a); border-radius: 999px; }
+.home-message { margin: 0.4rem 0; font-weight: 600; color: #ffe28a; }
+
+/* The first-time welcome. */
+.welcome { display: grid; gap: 0.6rem; text-align: center; }
+.welcome h2 { margin: 0; }
+.welcome-art { display: flex; justify-content: center; align-items: flex-end; gap: 0.6rem; min-height: 150px; }
+.welcome-art img { max-width: 40%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4)); }
+.welcome-dots { display: flex; justify-content: center; gap: 0.4rem; }
+.welcome-dots i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+.welcome-dots i.on { background: var(--accent); }
+.welcome .play-actions { justify-content: center; }
+
+@media (max-width: 760px) {
+  .play-minimap { width: 7rem; }
+  .play-goal { top: calc(0.5rem + 7rem * 1059 / 1400 + 0.4rem); width: 11rem; font-size: 0.75rem; }
+  .play-hud { max-width: calc(100% - 8rem); font-size: 0.72rem; }
+  .play-hud .hud-small { display: none; }
+  .play-hud .play-quests-btn { font-size: 0.72rem; padding: 0.2rem 0.45rem; }
+}
+.goal-short { display: none; }
+@media (max-width: 560px) {
+  .play-minimap { width: 4.6rem; }
+  .play-goal { top: calc(0.4rem + 4.6rem * 1059 / 1400 + 0.3rem); width: 8.5rem; padding: 0.3rem 0.45rem; font-size: 0.68rem; }
+  .goal-long { display: none; }
+  .goal-short { display: inline; }
+  .play-hud { max-width: calc(100% - 5.4rem); font-size: 0.66rem; }
+  .play-hud .btn-label { display: none; }
+}
 
 .play-prompt {
   position: absolute;

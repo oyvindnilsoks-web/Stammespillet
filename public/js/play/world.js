@@ -2,19 +2,26 @@ import { buildMask, connectVillages, terrainAt, MASK_COLS, MASK_ROWS } from './m
 import { shieldOf, isEnemy, villagersOf, PLAYER_FRAME, allQuests, mulberry32, hashString } from './data.js';
 import { mediaUrl } from '../content.js';
 import { GAMES, placeMinigames, nearestGame, startStarRun, tickStarRun } from './minigames.js';
+import { WORLD_W, WORLD_H, CELL, buildBiomes, buildRoads, createGround, createDecor, makeGroundAt } from './terrain.js';
+import { RESOURCES, placeResources, addToBag, bagTotal, BAG_SIZE, REGROW_MS } from './resources.js';
+import { currentGoal } from './guide.js';
 
-// The world map: the painted map is the ground, a small figure walks on it,
-// and every village the students placed on the map has a sign. Walking into a
-// sign goes inside the village (see village.js).
+// The world: a big landscape made from the painted map (ten times the area it
+// had), with roads between the villages, forests, beaches, mountains and the sea.
+// Every village the students placed on the map stands where they put it, and
+// grows with what its villagers gather. Walking into a village goes inside it
+// (see village.js).
 
-const MAP_W = 1400; // size of the picture of the map
-const MAP_H = 1059;
-export const WORLD_SCALE = 2;
-const SPEED = 150; // pixels per second on land (half of what it was)
-const SWIM_SPEED = 95;
-const CLIMB_SPEED = 75;
-const ENTER_DISTANCE = 56;
-const SIGN_SCALE = 3;
+const SPEED = 270; // pixels per second on land
+const ROAD_SPEED = 370; // roads are quicker
+const SWIM_SPEED = 150;
+const CLIMB_SPEED = 120;
+const LABEL_DEPTH = 100000; // names and signs are drawn above everything
+const GATHER_DISTANCE = 58;
+const WAYSTONE_DISTANCE = 80;
+
+// How big a village is drawn at each level (its width in pixels of the world).
+const VILLAGE_SIZE = [0, 190, 220, 260, 300, 340];
 
 export function createWorldScene(Phaser, ctx) {
   return class WorldScene extends Phaser.Scene {
@@ -27,102 +34,85 @@ export function createWorldScene(Phaser, ctx) {
     }
 
     create() {
-      const W = MAP_W * WORLD_SCALE;
-      const H = MAP_H * WORLD_SCALE;
+      const W = WORLD_W;
+      const H = WORLD_H;
       this.worldW = W;
       this.worldH = H;
-      this.add.image(0, 0, 'map').setOrigin(0, 0).setScale(WORLD_SCALE);
+      const mapImage = this.textures.get('map').getSourceImage();
+      ctx.mapImage = mapImage;
 
-      // Where can the figure walk? Decided once, from the colours of the map.
-      if (!ctx.mask) {
-        const mask = buildMask(this.textures.get('map').getSourceImage());
+      // The ground, worked out once: where the figure can walk, the kind of land,
+      // and the roads between the villages.
+      if (!ctx.ground) {
+        const mask = buildMask(mapImage);
         ctx.start = connectVillages(mask, { x: 0.56, y: 0.49 }, ctx.villages.map((v) => ({ x: v.fx, y: v.fy })));
+        const biome = buildBiomes(mapImage);
+        const cells = ctx.villages.map((v) => ({ x: Math.min(MASK_COLS - 4, Math.max(3, Math.floor(v.fx * MASK_COLS))), y: Math.min(MASK_ROWS - 4, Math.max(3, Math.floor(v.fy * MASK_ROWS))) }));
+        const road = buildRoads(mask, cells);
+        ctx.ground = { mask, biome, road };
         ctx.mask = mask;
       }
-      this.mask = ctx.mask;
-      ctx.mapImage = this.textures.get('map').getSourceImage();
+      this.mask = ctx.ground.mask;
+      this.road = ctx.ground.road.cells;
+      this.tickGround = createGround(this, this.mask, ctx.ground.biome, ctx.ground.road);
+      this.groundAt = makeGroundAt(ctx.ground);
 
-      // A sign and a name for every village.
-      this.signs = ctx.villages.map((v) => {
-        const x = v.fx * W;
-        const y = v.fy * H;
-        this.add.ellipse(x, y + 2, 34, 12, 0x000000, 0.3).setDepth(2);
-        const post = this.add.image(x, y, 'town', 83).setOrigin(0.5, 1).setScale(SIGN_SCALE).setDepth(3);
-        if (v.tribe.charter_type === 'shadow') post.setTint(0x8a5a6a);
-        const label = this.add
-          .text(x, y + 8, v.tribe.name, { fontFamily: 'Georgia, serif', fontSize: '17px', color: v.tribe.charter_type === 'shadow' ? '#e8a0a0' : '#f2e9da', stroke: '#1b1712', strokeThickness: 5 })
-          .setOrigin(0.5, 0)
-          .setDepth(4);
-        const tick = this.add
-          .text(x, y - 62, '✓', { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#9fd09f', stroke: '#1b1712', strokeThickness: 4 })
-          .setOrigin(0.5, 1)
-          .setDepth(4)
-          .setVisible(ctx.progress.visited.has(v.tribe.id));
-        return { village: v, x, y, label, tick };
-      });
-
+      this.initVillages();
       this.initPoison(W, H);
       this.initQuestItems();
       this.gameSpots = placeMinigames(this, ctx);
+      this.initResources();
+      // Trees, rocks and flowers: not on the roads, in the villages or on the places to play.
+      const clear = (x, y, size = 60) =>
+        this.signs.some((s) => Math.hypot(x - s.x, y - (s.y - 20)) < s.size * 0.62) ||
+        this.signs.some((s) => Math.hypot(x - s.stoneX, y - s.stoneY) < 70) ||
+        (this.gameSpots || []).some((g) => Math.hypot(x - g.x, y - g.y) < 90) ||
+        (this.nodes || []).some((n) => Math.hypot(x - n.x, y - n.y) < size);
+      this.decor = createDecor(this, ctx.ground, (x, y) => clear(x, y, 70));
       this.startPeople();
 
-      // The shield of a village, when the teacher has added one, above its sign.
-      const shields = this.signs
-        .map((sign) => ({ sign, media: shieldOf(ctx.content, sign.village.tribe.id) }))
-        .filter((s) => s.media);
-      if (shields.length) {
-        this.load.crossOrigin = 'anonymous';
-        for (const { sign, media } of shields) {
-          const key = 'shield_' + sign.village.tribe.id;
-          if (!this.textures.exists(key)) this.load.image(key, mediaUrl(media.storage_path));
-        }
-        this.load.once('complete', () => {
-          for (const { sign } of shields) {
-            const key = 'shield_' + sign.village.tribe.id;
-            if (!this.textures.exists(key)) continue;
-            const image = this.add.image(sign.x, sign.y - 118, key).setDepth(4);
-            image.setScale(60 / Math.max(image.width, image.height));
-            sign.tick.setY(sign.y - 150);
-          }
-        });
-        this.load.start();
-      }
-
       // The figure: starts where it stopped last time, or in the middle of the map.
-      let sx = (ctx.start.x + 0.5) * (W / this.mask.cols);
-      let sy = (ctx.start.y + 0.5) * (H / this.mask.rows);
+      let sx = (ctx.start.x + 0.5) * CELL;
+      let sy = (ctx.start.y + 0.5) * CELL;
       const saved = ctx.progress.position();
-      if (saved && this.walkable(saved.x, saved.y)) {
-        sx = saved.x;
-        sy = saved.y;
+      if (saved && this.walkable(saved.fx * W, saved.fy * H)) {
+        sx = saved.fx * W;
+        sy = saved.fy * H;
       }
       // Never go straight into a village on arrival: a short pause first, and a
-      // start that is on top of a sign is moved a little south of it.
+      // start that is on top of a village is moved a little south of it.
       this.cooldownUntil = this.time.now + 1200;
-      const onASign = this.signs.find((s) => Phaser.Math.Distance.Between(sx, sy, s.x, s.y) < ENTER_DISTANCE + 70);
-      if (onASign && this.walkable(onASign.x, onASign.y + 84)) {
-        sx = onASign.x;
-        sy = onASign.y + 84;
-      }
+      const onASign = this.signs.find((s) => Phaser.Math.Distance.Between(sx, sy, s.x, s.y) < s.enter + 40);
+      if (onASign) ({ x: sx, y: sy } = this.outside(onASign));
       if (this.arrival.from) {
         const sign = this.signs.find((s) => s.village.tribe.id === this.arrival.from);
         if (sign) {
-          sx = sign.x;
-          sy = sign.y + 84;
+          ({ x: sx, y: sy } = this.outside(sign));
           this.cooldownUntil = this.time.now + 1500;
         }
       }
-      this.shadow = this.add.ellipse(sx, sy, 28, 10, 0x000000, 0.35).setDepth(5);
-      this.player = this.add.sprite(sx, sy, ctx.look.texture, ctx.look.frame).setOrigin(0.5, 1).setScale(3).setDepth(6);
+      this.shadow = this.add.ellipse(sx, sy, 30, 11, 0x000000, 0.3).setDepth(1.9);
+      this.player = this.add.sprite(sx, sy, ctx.look.texture, ctx.look.frame).setOrigin(0.5, 1).setScale(3).setDepth(sy);
       this.lookKey = ctx.look.key;
-      this.pet = this.add.text(sx - 30, sy, ctx.petOf(ctx.look.villager), { fontSize: '30px' }).setOrigin(0.5, 1).setDepth(5.95);
+      this.pet = this.add.text(sx - 30, sy, ctx.petOf(ctx.look.villager), { fontSize: '30px' }).setOrigin(0.5, 1).setDepth(sy - 1);
+      // A ring under the figure, so it is easy to find among the trees.
+      this.marker = this.add.ellipse(sx, sy, 46, 18).setStrokeStyle(3, 0xffe28a, 0.85).setDepth(1.95);
       // Rings on the water around the swimming figure.
-      this.rings = [0, 1].map(() => this.add.ellipse(sx, sy, 40, 40, 0xdff2f5, 0).setStrokeStyle(3, 0xe8f6f8).setDepth(5.5).setVisible(false));
+      this.rings = [0, 1].map(() => this.add.ellipse(sx, sy, 40, 40, 0xdff2f5, 0).setStrokeStyle(3, 0xe8f6f8).setDepth(LABEL_DEPTH - 2).setVisible(false));
       this.wasSwimming = false;
+
+      // The arrow at the edge of the screen that points to the goal.
+      this.goalArrow = this.add.container(0, 0).setScrollFactor(0).setDepth(LABEL_DEPTH + 5).setVisible(false);
+      const arrowShape = this.add.triangle(0, 0, -14, -12, -14, 12, 16, 0, 0xffe28a).setStrokeStyle(3, 0x1b1712);
+      this.goalArrowText = this.add.text(0, 24, '', { fontFamily: 'system-ui, sans-serif', fontSize: '15px', color: '#fff7df', stroke: '#1b1712', strokeThickness: 4 }).setOrigin(0.5, 0);
+      this.goalArrow.add([arrowShape, this.goalArrowText]);
+      this.goalArrowShape = arrowShape;
 
       this.cameras.main.setBounds(0, 0, W, H);
       this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
       this.cameras.main.setRoundPixels(true);
+      this.cameras.main.fadeIn(400, 0, 0, 0);
+      this.decor.update(this.cameras.main.worldView);
 
       this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
       // While a window is open the keys are for the window: no walking, no
@@ -149,13 +139,12 @@ export function createWorldScene(Phaser, ctx) {
         }
       });
       this.onTaskKey = (e) => {
-        if ((e.key === 'e' || e.key === 'E') && !e.repeat && !ctx.ui.isOpen()) {
-          const game = !this.starRun && nearestGame(this, this.gameSpots || []);
-          if (game) this.playGame(game);
-          else this.startTask();
-        }
-        if ((e.key === 'b' || e.key === 'B') && !e.repeat && !ctx.ui.isOpen()) this.challenge(this.nearestOther());
-        if ((e.key === 't' || e.key === 'T') && !e.repeat && !ctx.ui.isOpen()) this.talk(this.nearestOther());
+        if (e.repeat || ctx.ui.isOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+        const key = e.key.toLowerCase();
+        if (key === 'e') this.action?.();
+        if (key === 'b') this.challenge(this.nearestOther());
+        if (key === 't') this.talk(this.nearestOther());
+        if (key === 'm') ctx.openMap?.();
       };
       document.addEventListener('keydown', this.onTaskKey);
       this.events.once('shutdown', () => document.removeEventListener('keydown', this.onTaskKey));
@@ -166,16 +155,180 @@ export function createWorldScene(Phaser, ctx) {
         this.target = { x: pointer.worldX, y: pointer.worldY };
       });
 
+      // Travel from the map window: to a village the player has been to.
+      ctx.travelTo = (tribeId) => this.travelTo(tribeId);
+      ctx.playerSpot = () => ({ fx: this.player.x / W, fy: this.player.y / H });
+      this.events.once('shutdown', () => {
+        ctx.travelTo = null;
+        ctx.playerSpot = null;
+      });
+
       this.saveTimer = this.time.addEvent({
         delay: 4000,
         loop: true,
         callback: () => {
-          ctx.progress.setPosition(this.player.x, this.player.y);
+          ctx.progress.setPosition(this.player.x / W, this.player.y / H);
           ctx.progress.save();
         },
       });
+      this.slowTimer = 0;
       ctx.refreshHud();
     }
+
+    // ---- villages ----
+
+    initVillages() {
+      const W = this.worldW;
+      const H = this.worldH;
+      this.signs = ctx.villages.map((v) => {
+        const x = v.fx * W;
+        const y = v.fy * H;
+        const shadow = v.tribe.charter_type === 'shadow';
+        const image = this.add.image(x, y, 'd_v1').setOrigin(0.5, 0.72).setDepth(y);
+        const label = this.add
+          .text(x, y + 26, '', { fontFamily: 'Georgia, serif', fontSize: '20px', color: shadow ? '#f0b0c0' : '#fff7df', stroke: '#1b1712', strokeThickness: 6, align: 'center' })
+          .setOrigin(0.5, 0)
+          .setDepth(LABEL_DEPTH);
+        // The waystone next to the village: travel from here to any village the player has been to.
+        const stoneX = x + 150;
+        const stoneY = y + 50;
+        const stone = this.add.image(stoneX, stoneY, 'd_waystone').setOrigin(0.5, 0.9).setDepth(stoneY);
+        stone.setScale(78 / Math.max(stone.width, stone.height));
+        const stoneGlow = this.add.ellipse(stoneX, stoneY, 60, 20, 0x7fd8ff, 0.35).setDepth(1.8);
+        this.tweens.add({ targets: stoneGlow, alpha: { from: 0.15, to: 0.55 }, duration: 1400, yoyo: true, repeat: -1 });
+        const sign = { village: v, x, y, image, label, stoneX, stoneY, shadow, size: VILLAGE_SIZE[1], enter: 60, level: 0 };
+        return sign;
+      });
+      this.updateVillageLooks();
+
+      // The shield of a village, when the teacher has added one, above it.
+      const shields = this.signs.map((sign) => ({ sign, media: shieldOf(ctx.content, sign.village.tribe.id) })).filter((s) => s.media);
+      if (shields.length) {
+        this.load.crossOrigin = 'anonymous';
+        for (const { sign, media } of shields) {
+          const key = 'shield_' + sign.village.tribe.id;
+          if (!this.textures.exists(key)) this.load.image(key, mediaUrl(media.storage_path));
+        }
+        this.load.once('complete', () => {
+          for (const { sign } of shields) {
+            const key = 'shield_' + sign.village.tribe.id;
+            if (!this.textures.exists(key)) continue;
+            sign.shieldImage = this.add.image(sign.x, sign.y - sign.size * 0.55, key).setDepth(LABEL_DEPTH - 1);
+            sign.shieldImage.setScale(64 / Math.max(sign.shieldImage.width, sign.shieldImage.height));
+          }
+        });
+        this.load.start();
+      }
+    }
+
+    // The picture of each village follows its level; the name shows the level and a tick when visited.
+    updateVillageLooks() {
+      const villages = (ctx.world && ctx.world.villages) || {};
+      for (const sign of this.signs) {
+        const id = sign.village.tribe.id;
+        const level = Math.min(5, Math.max(1, (villages[id] && villages[id].level) || 1));
+        const visited = ctx.progress.visited.has(id);
+        sign.label.setText(`${visited ? '✓ ' : ''}${sign.village.tribe.name}\n${'★'.repeat(level)}${'☆'.repeat(5 - level)}`);
+        if (sign.level === level) continue;
+        sign.level = level;
+        sign.size = VILLAGE_SIZE[level];
+        sign.enter = sign.size * 0.3;
+        sign.image.setTexture(sign.shadow ? 'd_vshadow' : 'd_v' + level);
+        sign.image.setScale(sign.size / sign.image.width);
+        sign.label.setY(sign.y + sign.size * 0.18);
+        sign.shieldImage?.setY(sign.y - sign.size * 0.55);
+      }
+    }
+
+    // A spot just south of a village, outside it.
+    outside(sign) {
+      for (const dy of [sign.size * 0.42, sign.size * 0.6, sign.size * 0.8]) {
+        if (this.walkable(sign.x, sign.y + dy)) return { x: sign.x, y: sign.y + dy };
+      }
+      return { x: sign.x, y: sign.y + sign.size * 0.42 };
+    }
+
+    travelTo(tribeId) {
+      const sign = this.signs.find((s) => s.village.tribe.id === tribeId);
+      if (!sign) return;
+      this.target = null;
+      this.cameras.main.fadeOut(300, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        const spot = this.outside(sign);
+        this.player.setPosition(spot.x, spot.y);
+        this.pet?.setPosition(spot.x - 30, spot.y);
+        this.cooldownUntil = this.time.now + 1500;
+        this.decor.update(this.cameras.main.worldView);
+        this.cameras.main.fadeIn(400, 0, 0, 0);
+        ctx.progress.setPosition(spot.x / this.worldW, spot.y / this.worldH);
+        ctx.progress.save();
+      });
+    }
+
+    // ---- gathering ----
+
+    initResources() {
+      const isClear = (x, y) =>
+        !this.signs.some((s) => Math.hypot(x - s.x, y - s.y) < 300) &&
+        !(this.gameSpots || []).some((g) => Math.hypot(x - g.x, y - g.y) < 120) &&
+        this.groundAtCell(x, y) !== 'road';
+      const ground = (x, y) => this.groundAtCell(x, y);
+      this.nodes = placeResources(ground, isClear, this.worldW, this.worldH);
+      for (const node of this.nodes) {
+        node.glow = this.add.ellipse(node.x, node.y + 2, 74, 26, node.kind === 'crystal' ? 0xd6a8ff : 0xfff1b0, 0.3).setDepth(1.8);
+        node.image = this.add.image(node.x, node.y, node.key).setOrigin(0.5, 0.85).setDepth(node.y);
+        node.image.setScale(64 / Math.max(node.image.width, node.image.height));
+        this.tweens.add({ targets: node.glow, alpha: { from: 0.15, to: 0.45 }, duration: 1000 + (hashString(node.id) % 600), yoyo: true, repeat: -1 });
+      }
+      this.syncResources();
+    }
+
+    // A place that was emptied a little while ago is not there; it grows back.
+    syncResources() {
+      const now = Date.now();
+      const gathered = ctx.progress.gathered();
+      for (const node of this.nodes) {
+        const away = gathered[node.id] && now - gathered[node.id] < REGROW_MS;
+        node.away = away;
+        node.image.setVisible(!away);
+        node.glow.setVisible(!away);
+      }
+    }
+
+    gather(node) {
+      const bag = ctx.progress.bag();
+      if (bagTotal(bag) >= BAG_SIZE) {
+        if (!this.fullToldAt || this.time.now - this.fullToldAt > 6000) {
+          this.fullToldAt = this.time.now;
+          this.floatText(node.x, node.y - 70, 'Basket full! Take it home.', '#ffb0a0');
+        }
+        return;
+      }
+      const got = addToBag(bag, node.kind, node.gives);
+      ctx.progress.setBag(bag);
+      ctx.progress.markGathered(node.id);
+      node.away = true;
+      this.tweens.add({
+        targets: node.image,
+        y: node.y - 50,
+        alpha: 0,
+        scale: node.image.scale * 1.3,
+        duration: 350,
+        onComplete: () => {
+          node.image.setVisible(false).setAlpha(1).setY(node.y).setScale(64 / Math.max(node.image.width, node.image.height));
+        },
+      });
+      node.glow.setVisible(false);
+      this.floatText(node.x, node.y - 60, `+${got} ${RESOURCES[node.kind].emoji} ${RESOURCES[node.kind].name}`, '#fff3b0');
+      ctx.refreshHud();
+    }
+
+    floatText(x, y, message, color) {
+      const t = this.add.text(x, y, message, { fontFamily: 'system-ui, sans-serif', fontSize: '22px', fontStyle: 'bold', color, stroke: '#1b1712', strokeThickness: 5 }).setOrigin(0.5, 1).setDepth(LABEL_DEPTH + 1);
+      this.tweens.add({ targets: t, y: y - 50, alpha: { from: 1, to: 0 }, duration: 1300, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+    }
+
+    // ---- poison and land ----
 
     // The poison of the evil villages, drawn over the map. It is fetched from the
     // server now and then; the figure is slowed down and turns green in it.
@@ -216,11 +369,12 @@ export function createWorldScene(Phaser, ctx) {
       const drawRings = () => {
         this.shieldRings.clear();
         const shields = (ctx.world && ctx.world.shields) || {};
-        const radius = (W / MASK_COLS) * 6;
+        if (!ctx.world || ctx.world.paused) return; // only while the poison spreads
+        const radius = CELL * 6;
         for (const sign of this.signs) {
-          if (sign.village.tribe.charter_type === 'shadow') continue;
+          if (sign.shadow) continue;
           const safe = (shields[sign.village.tribe.id] || 0) > 0;
-          this.shieldRings.lineStyle(4, safe ? 0x9fd8ff : 0xff6a6a, safe ? 0.8 : 0.5);
+          this.shieldRings.lineStyle(5, safe ? 0x9fd8ff : 0xff6a6a, safe ? 0.7 : 0.5);
           this.shieldRings.strokeCircle(sign.x, sign.y, radius);
         }
       };
@@ -263,7 +417,7 @@ export function createWorldScene(Phaser, ctx) {
             image.data[i * 4] = r;
             image.data[i * 4 + 1] = gr;
             image.data[i * 4 + 2] = b;
-            image.data[i * 4 + 3] = edge ? 190 : 55;
+            image.data[i * 4 + 3] = edge ? 170 : 30;
           }
         }
         g.putImageData(image, 0, 0);
@@ -274,6 +428,7 @@ export function createWorldScene(Phaser, ctx) {
         draw();
         drawRings();
         drawLand();
+        this.updateVillageLooks();
       };
       draw();
       drawRings();
@@ -285,6 +440,8 @@ export function createWorldScene(Phaser, ctx) {
       });
     }
 
+    // ---- problems: things the villagers have lost ----
+
     // Where a thing a villager has lost lies on the map. It is decided from the
     // villager, so it is the same for every player: on ground that can be walked on, away
     // from the villages. The hint says which village it is near and which way to go.
@@ -294,9 +451,9 @@ export function createWorldScene(Phaser, ctx) {
       for (let n = 0; n < 600 && !spot; n++) {
         const x = (0.08 + 0.84 * rand()) * this.worldW;
         const y = (0.1 + 0.8 * rand()) * this.worldH;
-        if (this.terrain(x, y) !== 'land') continue;
-        if (this.signs.some((s) => Phaser.Math.Distance.Between(x, y, s.x, s.y) < 170)) continue;
-        if (taken.some((t) => Phaser.Math.Distance.Between(x, y, t.x, t.y) < 120)) continue;
+        if (this.terrain(x, y) !== 'land' && this.terrain(x, y) !== 'road') continue;
+        if (this.signs.some((s) => Phaser.Math.Distance.Between(x, y, s.x, s.y) < 420)) continue;
+        if (taken.some((t) => Phaser.Math.Distance.Between(x, y, t.x, t.y) < 300)) continue;
         spot = { x, y };
       }
       if (!spot) return null;
@@ -309,7 +466,7 @@ export function createWorldScene(Phaser, ctx) {
       const dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
       const dir = dirs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
       const name = near.village.tribe.name;
-      spot.hint = Math.hypot(dx, dy) < 360 ? `Look close to ${name}, a little to the ${dir}.` : `Look a long way ${dir} of ${name}.`;
+      spot.hint = Math.hypot(dx, dy) < 1100 ? `Look close to ${name}, a little to the ${dir}.` : `Look a long way ${dir} of ${name}.`;
       return spot;
     }
 
@@ -340,18 +497,17 @@ export function createWorldScene(Phaser, ctx) {
       }
       for (const [id, { villager, quest, spot }] of open) {
         if (this.questItems.has(id)) continue;
-        const glow = this.add.ellipse(spot.x, spot.y + 4, 52, 22, 0xffe28a, 0.5).setDepth(2);
-        const star = this.add
-          .text(spot.x, spot.y - 6, '✦', { fontFamily: 'Georgia, serif', fontSize: '30px', color: '#ffe28a', stroke: '#1b1712', strokeThickness: 5 })
-          .setOrigin(0.5, 1)
-          .setDepth(4);
+        const glow = this.add.ellipse(spot.x, spot.y + 4, 70, 28, 0xffe28a, 0.5).setDepth(1.8);
+        const chest = this.add.image(spot.x, spot.y, 'd_chest').setOrigin(0.5, 0.9).setDepth(spot.y);
+        chest.setScale(56 / Math.max(chest.width, chest.height));
         const label = this.add
-          .text(spot.x, spot.y - 42, quest.item.name, { fontFamily: 'Georgia, serif', fontSize: '14px', color: '#f2e9da', stroke: '#1b1712', strokeThickness: 4 })
+          .text(spot.x, spot.y - 52, quest.item.name, { fontFamily: 'Georgia, serif', fontSize: '16px', color: '#fff7df', stroke: '#1b1712', strokeThickness: 5 })
           .setOrigin(0.5, 1)
-          .setDepth(8)
+          .setDepth(LABEL_DEPTH)
           .setAlpha(0);
-        this.tweens.add({ targets: [glow, star], alpha: { from: 0.35, to: 1 }, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.questItems.set(id, { parts: [glow, star, label], label, spot, villager, quest });
+        this.tweens.add({ targets: glow, alpha: { from: 0.35, to: 1 }, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: chest, y: spot.y - 6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.questItems.set(id, { parts: [glow, chest, label], label, spot, villager, quest });
       }
     }
 
@@ -359,8 +515,8 @@ export function createWorldScene(Phaser, ctx) {
     checkQuestItems() {
       for (const [id, item] of this.questItems) {
         const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, item.spot.x, item.spot.y);
-        item.label.setAlpha(d < 300 ? 1 : 0);
-        if (d < 46) {
+        item.label.setAlpha(d < 400 ? 1 : 0);
+        if (d < 50) {
           this.pickUp(id);
           return;
         }
@@ -376,8 +532,10 @@ export function createWorldScene(Phaser, ctx) {
       ctx.ui.openNote(`You found ${item.quest.item.name}`, `For ${item.villager.name}`, `${item.quest.found}\n\nNow take it back to ${item.villager.name}.`);
     }
 
+    // ---- the other students ----
+
     // The other students on the map: told where they are every few seconds, and
-    // drawn walking towards that place. Walk up to one to challenge them.
+    // drawn walking towards that place. Walk up to one to talk or challenge them.
     startPeople() {
       this.others = new Map();
       let busy = false;
@@ -424,11 +582,11 @@ export function createWorldScene(Phaser, ctx) {
         let o = this.others.get(p.pid);
         if (!o) {
           const frame = Number.isInteger(p.look) ? p.look : PLAYER_FRAME;
-          const sprite = this.add.sprite(x, y, Number.isInteger(p.look) ? 'figures' : 'heroes', frame).setOrigin(0.5, 1).setScale(3).setDepth(5.9);
+          const sprite = this.add.sprite(x, y, Number.isInteger(p.look) ? 'figures' : 'heroes', frame).setOrigin(0.5, 1).setScale(3).setDepth(y);
           const label = this.add
-            .text(x, y - 56, p.name, { fontFamily: 'Georgia, serif', fontSize: '14px', color: '#f2e9da', stroke: '#1b1712', strokeThickness: 4 })
+            .text(x, y - 56, p.name, { fontFamily: 'Georgia, serif', fontSize: '15px', color: '#fff7df', stroke: '#1b1712', strokeThickness: 5 })
             .setOrigin(0.5, 1)
-            .setDepth(8);
+            .setDepth(LABEL_DEPTH);
           o = { pid: p.pid, name: p.name, sprite, label, x, y };
           this.others.set(p.pid, o);
         }
@@ -485,6 +643,8 @@ export function createWorldScene(Phaser, ctx) {
       ctx.openTask(this.player.x / this.worldW, this.player.y / this.worldH);
     }
 
+    // ---- the ground under a spot ----
+
     // How much poison is under a spot of the world: 0 to 255.
     poisonAt(x, y) {
       if (!this.poison) return 0;
@@ -493,9 +653,18 @@ export function createWorldScene(Phaser, ctx) {
       return cx < 0 || cy < 0 || cx >= MASK_COLS || cy >= MASK_ROWS ? 0 : this.poison[cy * MASK_COLS + cx];
     }
 
-    // 'land', 'sea', 'mountain' or 'frame' under a spot of the world.
+    // 'land', 'road', 'sea', 'mountain' or 'frame' under a spot of the world.
     terrain(x, y) {
-      return terrainAt(this.mask, Math.floor((x / this.worldW) * this.mask.cols), Math.floor((y / this.worldH) * this.mask.rows));
+      const cx = Math.floor(x / CELL);
+      const cy = Math.floor(y / CELL);
+      const t = terrainAt(this.mask, cx, cy);
+      if (t !== 'frame' && this.road[cy * MASK_COLS + cx]) return 'road';
+      return t;
+    }
+
+    // The ground for gathering and trees: 'grass', 'forest', 'desert', 'coast', 'mountain', 'sea' or 'road'.
+    groundAtCell(x, y) {
+      return this.groundAt(x, y);
     }
 
     // Anywhere but the edge of the map: the sea can be swum and the mountains climbed.
@@ -515,6 +684,7 @@ export function createWorldScene(Phaser, ctx) {
         this.wasSwimming = swimming;
       }
       this.shadow.setVisible(!swimming);
+      this.marker.setVisible(!swimming);
       for (const ring of this.rings) ring.setVisible(swimming);
       p.setScale(3, 3);
 
@@ -522,7 +692,7 @@ export function createWorldScene(Phaser, ctx) {
         const t = time / 260;
         p.setAngle(Math.sin(t) * 7);
         this.rings.forEach((ring, i) => {
-          const phase = ((time / 900 + i / this.rings.length) % 1);
+          const phase = (time / 900 + i / this.rings.length) % 1;
           ring.setPosition(p.x, p.y - 2);
           ring.setScale(0.7 + phase * 1.1, (0.7 + phase * 1.1) * 0.4);
           ring.setAlpha(0.55 * (1 - phase));
@@ -530,8 +700,8 @@ export function createWorldScene(Phaser, ctx) {
       } else if (climbing) {
         if (moving) {
           const t = time / 210;
-          p.setAngle(Math.sin(t) * 9 + (p.flipX ? 5 : -5)); // leaning into the slope, left and right as the hands change
-          p.setScale(3 + Math.sin(t) * 0.15, 3 - Math.sin(t + 1) * 0.18); // stretching up, pulling in
+          p.setAngle(Math.sin(t) * 9 + (p.flipX ? 5 : -5));
+          p.setScale(3 + Math.sin(t) * 0.15, 3 - Math.sin(t + 1) * 0.18);
         } else {
           p.setAngle(p.flipX ? 5 : -5);
         }
@@ -542,12 +712,46 @@ export function createWorldScene(Phaser, ctx) {
       }
     }
 
+    // The waystone the figure is next to, if any.
+    nearestWaystone() {
+      return this.signs.find((s) => Math.hypot(this.player.x - s.stoneX, this.player.y - s.stoneY) < WAYSTONE_DISTANCE) || null;
+    }
+
+    // Points the arrow at the goal when it is off the screen.
+    pointToGoal() {
+      const goal = currentGoal(ctx, this);
+      ctx.setGoal?.(goal);
+      const cam = this.cameras.main;
+      if (!goal || !Number.isFinite(goal.x) || Math.hypot(goal.x - this.player.x, goal.y - this.player.y) < 220) {
+        this.goalArrow.setVisible(false);
+        return;
+      }
+      const view = cam.worldView;
+      const inside = goal.x > view.x + 40 && goal.x < view.right - 40 && goal.y > view.y + 40 && goal.y < view.bottom - 40;
+      if (inside) {
+        this.goalArrow.setVisible(false);
+        return;
+      }
+      const cx = view.centerX;
+      const cy = view.centerY;
+      const angle = Math.atan2(goal.y - cy, goal.x - cx);
+      const hw = cam.width / 2 - 60;
+      const hh = cam.height / 2 - 70;
+      const k = Math.min(Math.abs(hw / Math.cos(angle)), Math.abs(hh / Math.sin(angle)));
+      this.goalArrow.setPosition(cam.width / 2 + Math.cos(angle) * k, cam.height / 2 + Math.sin(angle) * k);
+      this.goalArrowShape.setRotation(angle);
+      const metres = Math.round(Math.hypot(goal.x - this.player.x, goal.y - this.player.y) / 20) * 2;
+      this.goalArrowText.setText(`${goal.short || ''} ${metres} m`.trim());
+      this.goalArrow.setVisible(true);
+    }
+
     update(time, delta) {
       if (ctx.look.key !== this.lookKey) {
         this.player.setTexture(ctx.look.texture, ctx.look.frame);
         this.lookKey = ctx.look.key;
         this.pet?.setText(ctx.petOf(ctx.look.villager));
       }
+      this.tickGround(time);
       const dt = Math.min(delta, 50) / 1000;
       const p = this.player;
       const k = this.keys;
@@ -571,7 +775,8 @@ export function createWorldScene(Phaser, ctx) {
       if (vx || vy) {
         const length = Math.hypot(vx, vy) || 1;
         const poisoned = this.poisonAt(p.x, p.y) >= 100;
-        const step = (where === 'sea' ? SWIM_SPEED : where === 'mountain' ? CLIMB_SPEED : SPEED) * dt * (poisoned ? 0.7 : 1);
+        const base = where === 'road' ? ROAD_SPEED : where === 'sea' ? SWIM_SPEED : where === 'mountain' ? CLIMB_SPEED : SPEED;
+        const step = base * dt * (poisoned ? 0.7 : 1);
         const nx = p.x + (vx / length) * step;
         const ny = p.y + (vy / length) * step;
         const before = { x: p.x, y: p.y };
@@ -587,14 +792,16 @@ export function createWorldScene(Phaser, ctx) {
           this.stuck = 0;
         }
       }
+      p.setDepth(p.y);
       this.shadow.setPosition(p.x, p.y);
+      this.marker.setPosition(p.x, p.y);
       const inPoison = this.poisonAt(p.x, p.y) >= 100;
       if (inPoison) p.setTint(0x9fe08a);
       else p.clearTint();
-      // Standing in poison: a button to clean it by solving tasks.
       for (const o of this.others.values()) {
         o.sprite.x += ((o.tx ?? o.sprite.x) - o.sprite.x) * 0.12;
         o.sprite.y += ((o.ty ?? o.sprite.y) - o.sprite.y) * 0.12;
+        o.sprite.setDepth(o.sprite.y);
         o.label.setPosition(o.sprite.x, o.sprite.y - 56);
       }
       // The pet trots after the figure, a little behind it.
@@ -602,23 +809,56 @@ export function createWorldScene(Phaser, ctx) {
         const behind = p.flipX ? 34 : -34;
         this.pet.x += (p.x + behind - this.pet.x) * 0.08;
         this.pet.y += (p.y + 4 - this.pet.y) * 0.08;
+        this.pet.setDepth(this.pet.y - 1);
         this.pet.setAngle(Math.sin(time / 120) * (Math.abs(p.x + behind - this.pet.x) > 4 ? 10 : 2));
         this.pet.setVisible(this.terrain(this.pet.x, this.pet.y) !== 'sea' || this.terrain(p.x, p.y) === 'sea');
       }
-      const near = this.nearestOther();
+
       const open = ctx.ui.isOpen();
+      // Walking over a place to gather picks up what is there.
+      if (!open) {
+        for (const node of this.nodes) {
+          if (node.away || Math.abs(node.x - p.x) > GATHER_DISTANCE || Math.abs(node.y - p.y) > GATHER_DISTANCE) continue;
+          if (Math.hypot(node.x - p.x, node.y - p.y) < GATHER_DISTANCE) this.gather(node);
+        }
+      }
+
+      // Every so often: trees near the camera, places that have grown back, the arrow to the goal.
+      this.slowTimer -= delta;
+      if (this.slowTimer <= 0) {
+        this.slowTimer = 200;
+        this.decor.update(this.cameras.main.worldView);
+        this.pointToGoal();
+        ctx.ui.setMinimapSpot?.(p.x / this.worldW, p.y / this.worldH);
+        if (!this.regrowAt || time > this.regrowAt) {
+          this.regrowAt = time + 5000;
+          this.syncResources();
+        }
+      }
+
+      const near = this.nearestOther();
       const runText = this.starRun ? tickStarRun(this) : null;
       const game = !open && !this.starRun ? nearestGame(this, this.gameSpots || []) : null;
+      const stone = !open && !this.starRun ? this.nearestWaystone() : null;
+      this.action = null;
       if (runText) ctx.ui.setPrompt(runText, null);
-      else if (near && !open) ctx.ui.setPrompt(`Talk to ${near.name} (T or click here). B is a word battle.`, () => this.talk(near));
-      else if (game) ctx.ui.setPrompt(`${GAMES[game.game].emoji} ${GAMES[game.game].name}: press E or click here to play`, () => this.playGame(game));
-      else ctx.ui.setPrompt(inPoison && !open ? 'You are standing in poison. Press E or click here to clean it with tasks.' : null, () => this.startTask());
+      else if (near && !open) ctx.ui.setPrompt(`💬 Talk to ${near.name} (T or click here). B is a word battle.`, () => this.talk(near));
+      else if (stone) {
+        this.action = () => ctx.openMap?.(true);
+        ctx.ui.setPrompt('🪨 Waystone: press E or click here to travel to a village you have visited', this.action);
+      } else if (game) {
+        this.action = () => this.playGame(game);
+        ctx.ui.setPrompt(`${GAMES[game.game].emoji} ${GAMES[game.game].name}: press E or click here to play`, this.action);
+      } else if (inPoison && !open) {
+        this.action = () => this.startTask();
+        ctx.ui.setPrompt('☠ You are standing in poison. Press E or click here to clean it with tasks.', this.action);
+      } else ctx.ui.setPrompt(null, null);
       if (!open) this.checkQuestItems();
       this.animate(time, Boolean(vx || vy), this.terrain(p.x, p.y));
 
-      if (time > this.cooldownUntil && !ctx.ui.isOpen()) {
+      if (time > this.cooldownUntil && !open) {
         for (const sign of this.signs) {
-          if (Phaser.Math.Distance.Between(p.x, p.y, sign.x, sign.y) < ENTER_DISTANCE) {
+          if (Math.abs(p.x - sign.x) < sign.enter && Math.abs(p.y - sign.y) < sign.enter * 0.8) {
             this.ask(sign);
             return;
           }
@@ -636,8 +876,8 @@ export function createWorldScene(Phaser, ctx) {
       const enemy = isEnemy(ctx.content, tribe);
       this.target = null;
       const back = () => {
-        // Step away from the sign so the window does not open again at once.
-        const spot = this.walkable(sign.x, sign.y + 110) ? { x: sign.x, y: sign.y + 110 } : { x: this.player.x, y: this.player.y };
+        // Step away from the village so the window does not open again at once.
+        const spot = this.outside(sign);
         this.player.setPosition(spot.x, spot.y);
         this.cooldownUntil = this.time.now + 1500;
       };
@@ -648,17 +888,21 @@ export function createWorldScene(Phaser, ctx) {
         villagersOf(ctx.content, tribe.id).length,
         enemy,
         () => this.enter(sign),
-        back
+        back,
+        ctx.homePanel?.(tribe.id)
       );
+      ctx.progress.visit(tribe.id);
+      this.updateVillageLooks();
     }
 
     enter(sign) {
       ctx.progress.visit(sign.village.tribe.id);
-      ctx.progress.setPosition(sign.x, sign.y + 84);
+      const spot = this.outside(sign);
+      ctx.progress.setPosition(spot.x / this.worldW, spot.y / this.worldH);
       ctx.progress.save();
-      sign.tick.setVisible(true);
       this.saveTimer?.remove();
-      this.scene.start('Village', { tribeId: sign.village.tribe.id });
+      this.cameras.main.fadeOut(250, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Village', { tribeId: sign.village.tribe.id }));
     }
   };
 }

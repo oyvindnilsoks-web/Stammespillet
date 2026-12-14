@@ -251,6 +251,19 @@ export async function cleanseWorld(tribeId) {
   return res.json();
 }
 
+// Gives the gathered things in the backpack to a village the student lives in.
+export async function deliverToVillage(tribeId, items) {
+  const res = await fetch('/api/world', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'deliver', tribe_id: tribeId, items }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && !data.error) throw new Error('Could not give the things to the village.');
+  return data;
+}
+
 // Artifacts: what the student has sent, the backpack, and sending a scan.
 export async function artifactList() {
   const res = await fetch('/api/artifact', { credentials: 'same-origin' });

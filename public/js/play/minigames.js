@@ -13,7 +13,7 @@ export const GAMES = {
     name: 'Fishing spot',
     no: 'Fiskeplass',
     place: 'coast',
-    count: 6,
+    count: 16,
     intro: 'Hold SPACE or the mouse button to lift the net. Keep the fish inside the green net until the bar is full. Rare fish fight harder!',
   },
   runes: {
@@ -21,7 +21,7 @@ export const GAMES = {
     name: 'Rune stone',
     no: 'Runestein',
     place: 'land',
-    count: 5,
+    count: 12,
     intro: 'The rune stone has mixed up the letters of five English words. Click the letters (or type them) in the right order. The Norwegian word is your clue.',
   },
   memory: {
@@ -29,7 +29,7 @@ export const GAMES = {
     name: 'Memory temple',
     no: 'Minnetempel',
     place: 'land',
-    count: 4,
+    count: 10,
     intro: 'Find the pairs: an English word and the Norwegian word that means the same. Fewer tries give more points.',
   },
   slimes: {
@@ -37,7 +37,7 @@ export const GAMES = {
     name: 'Slime swamp',
     no: 'Slimsump',
     place: 'land',
-    count: 4,
+    count: 10,
     intro: 'Poison slimes pop up! Squash only the slimes with the right kind of word. A wrong slime costs a point.',
   },
   starrun: {
@@ -45,7 +45,7 @@ export const GAMES = {
     name: 'Star circle',
     no: 'Stjernesirkel',
     place: 'land',
-    count: 3,
+    count: 8,
     intro: 'Stars fall around the circle. Run and catch as many as you can in 30 seconds!',
   },
 };
@@ -130,7 +130,7 @@ export function placeMinigames(scene, ctx) {
   const near = (x, y, list, distance) => list.some((s) => Math.hypot(s.x - x, s.y - y) < distance);
   const isCoast = (x, y) => {
     if (scene.terrain(x, y) !== 'land') return false;
-    return [[60, 0], [-60, 0], [0, 60], [0, -60], [42, 42], [-42, 42], [42, -42], [-42, -42]].some(([dx, dy]) => scene.terrain(x + dx, y + dy) === 'sea');
+    return [[90, 0], [-90, 0], [0, 90], [0, -90], [64, 64], [-64, 64], [64, -64], [-64, -64]].some(([dx, dy]) => scene.terrain(x + dx, y + dy) === 'sea');
   };
   for (const [id, game] of Object.entries(GAMES)) {
     const rand = mulberry32(hashString('minigame:' + id));
@@ -139,19 +139,19 @@ export function placeMinigames(scene, ctx) {
       const x = (0.06 + 0.88 * rand()) * scene.worldW;
       const y = (0.08 + 0.84 * rand()) * scene.worldH;
       if (game.place === 'coast' ? !isCoast(x, y) : scene.terrain(x, y) !== 'land') continue;
-      if (near(x, y, scene.signs, 230) || near(x, y, spots, 260)) continue;
+      if (near(x, y, scene.signs, 360) || near(x, y, spots, 520)) continue;
       spots.push({ id: `${id}-${made}`, game: id, x, y });
       made++;
     }
   }
   for (const spot of spots) {
     const game = GAMES[spot.game];
-    const glow = scene.add.ellipse(spot.x, spot.y + 6, 70, 26, spot.game === 'slimes' ? 0x8fe07a : spot.game === 'starrun' ? 0xffe28a : 0x9fd8ff, 0.35).setDepth(2);
-    const icon = scene.add.text(spot.x, spot.y, game.emoji, { fontSize: '40px' }).setOrigin(0.5, 1).setDepth(4);
+    const glow = scene.add.ellipse(spot.x, spot.y + 6, 70, 26, spot.game === 'slimes' ? 0x8fe07a : spot.game === 'starrun' ? 0xffe28a : 0x9fd8ff, 0.35).setDepth(1.8);
+    const icon = scene.add.text(spot.x, spot.y, game.emoji, { fontSize: '44px' }).setOrigin(0.5, 1).setDepth(spot.y);
     const label = scene.add
-      .text(spot.x, spot.y - 46, game.name, { fontFamily: 'Georgia, serif', fontSize: '15px', color: '#f2e9da', stroke: '#1b1712', strokeThickness: 4 })
+      .text(spot.x, spot.y - 50, game.name, { fontFamily: 'Georgia, serif', fontSize: '16px', color: '#fff7df', stroke: '#1b1712', strokeThickness: 5 })
       .setOrigin(0.5, 1)
-      .setDepth(8)
+      .setDepth(100000)
       .setAlpha(0);
     scene.tweens.add({ targets: icon, y: spot.y - 8, duration: 900 + (hashString(spot.id) % 400), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     scene.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.55 }, scaleX: { from: 0.9, to: 1.15 }, duration: 1100, yoyo: true, repeat: -1 });
@@ -183,7 +183,7 @@ export function startStarRun(scene, spot, done) {
     const y = spot.y + Math.sin(angle) * distance;
     if (scene.terrain(x, y) === 'frame') continue;
     if (stars.some((s) => Math.hypot(s.x - x, s.y - y) < 80)) continue;
-    const star = scene.add.text(x, y - 400, '⭐', { fontSize: '34px' }).setOrigin(0.5, 1).setDepth(7);
+    const star = scene.add.text(x, y - 400, '⭐', { fontSize: '34px' }).setOrigin(0.5, 1).setDepth(99999);
     scene.tweens.add({ targets: star, y, duration: 500 + rand() * 900, ease: 'Bounce.easeOut' });
     scene.tweens.add({ targets: star, angle: { from: -12, to: 12 }, duration: 600, yoyo: true, repeat: -1 });
     stars.push({ x, y, star, taken: false });

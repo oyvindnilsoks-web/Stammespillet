@@ -39,11 +39,19 @@ exports.handler = withSessionRenewal(async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON' }) };
     }
 
+    // flags.server is written only by the server (what the student has given to
+    // villages, see _lib/building.js): the copy from the browser is never used.
+    const { data: before, error: readError } = await supabase.from('progress').select('flags').eq('feide_id', feideId).maybeSingle();
+    if (readError) return { statusCode: 500, body: JSON.stringify({ error: readError.message }) };
+    const flags = body.flags && typeof body.flags === 'object' && !Array.isArray(body.flags) ? { ...body.flags } : {};
+    delete flags.server;
+    if (before && before.flags && before.flags.server) flags.server = before.flags.server;
+
     const row = {
       feide_id: feideId,
       current_scene: body.current_scene ?? null,
       chosen_character: body.chosen_character ?? null,
-      flags: body.flags ?? {},
+      flags,
       visited_tribes: body.visited_tribes ?? [],
       last_saved: new Date().toISOString(),
     };
