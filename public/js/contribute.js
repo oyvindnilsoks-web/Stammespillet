@@ -624,8 +624,9 @@ function renderField(field, value) {
   }
   if (field.type === 'choice') {
     const chosen = value || field.default;
+    const shown = (o) => (field.key === 'pronoun' ? PRONOUN_LABEL[lang][o] || o : o);
     const options = field.options
-      .map((o) => `<label class="choice-inline"><input type="radio" name="${field.key}" value="${escapeHtml(o)}" ${chosen === o ? 'checked' : ''}> ${escapeHtml(o)}</label>`)
+      .map((o) => `<label class="choice-inline"><input type="radio" name="${field.key}" value="${escapeHtml(o)}" ${chosen === o ? 'checked' : ''}> ${escapeHtml(shown(o))}</label>`)
       .join('');
     return `<div class="charter-field">${label}<div class="choice-row">${options}</div></div>`;
   }
@@ -650,30 +651,30 @@ function renderMapPicker(map) {
 
 function renderSections(kind) {
   const f = form[kind];
-  const sections = CHARTERS[f.type].sections;
+  return CHARTERS[f.type].sections.map((s) => renderSection(kind, s)).join('');
+}
+
+function renderSection(kind, s) {
+  const f = form[kind];
   const no = lang === 'no';
-  return sections
-    .map((s) => {
-      const lede = no ? s.ledeNo : s.lede;
-      const prompts = no
-        ? s.promptsNo.map((p) => `<li>${escapeHtml(p)}</li>`)
-        : s.prompts.map((p, i) => `<li>${escapeHtml(p)}<span class="no-help">${escapeHtml(s.promptsNo[i] || '')}</span></li>`);
-      return `
-      <section class="charter-section">
-        <div class="charter-head">
-          <span class="charter-num">${s.num}</span>
-          <div>
-            <h3>${escapeHtml(no ? s.titleNo : s.title)}</h3>
-            ${no ? '' : `<p class="no-help">${escapeHtml(s.titleNo)}</p>`}
-          </div>
-        </div>
-        ${lede ? `<p class="charter-lede">${escapeHtml(lede)}</p>` : ''}
-        ${prompts.length ? `<ul class="charter-prompts">${prompts.join('')}</ul>` : ''}
-        ${s.fields.map((field) => renderField(field, f.charter[field.key])).join('')}
-        ${kind === 'village' && s.num === 'II' ? renderMapPicker(f.map) : ''}
-      </section>`;
-    })
-    .join('');
+  const lede = no ? s.ledeNo : s.lede;
+  const prompts = no
+    ? s.promptsNo.map((p) => `<li>${escapeHtml(p)}</li>`)
+    : s.prompts.map((p, i) => `<li>${escapeHtml(p)}<span class="no-help">${escapeHtml(s.promptsNo[i] || '')}</span></li>`);
+  return `
+  <section class="charter-section">
+    <div class="charter-head">
+      <span class="charter-num">${s.num}</span>
+      <div>
+        <h3>${escapeHtml(no ? s.titleNo : s.title)}</h3>
+        ${no ? '' : `<p class="no-help">${escapeHtml(s.titleNo)}</p>`}
+      </div>
+    </div>
+    ${lede ? `<p class="charter-lede">${escapeHtml(lede)}</p>` : ''}
+    ${prompts.length ? `<ul class="charter-prompts">${prompts.join('')}</ul>` : ''}
+    ${s.fields.map((field) => renderField(field, f.charter[field.key])).join('')}
+    ${kind === 'village' && s.num === 'II' ? renderMapPicker(f.map) : ''}
+  </section>`;
 }
 
 function renderForm() {
@@ -732,7 +733,13 @@ function renderForm() {
       ${data.villages.length ? '' : `<p class="error">${t.noVillages}</p>`}`;
   }
 
+  if (wizardOn[kind]) {
+    renderWizard(kind, top, sendLabel);
+    return;
+  }
+
   root.querySelector('#contribute-form').innerHTML = `
+    <p class="wizard-switch"><button type="button" class="small-btn" data-wiz="steps">${WIZ[lang].stepByStep}</button></p>
     ${isEditing ? `<p class="editing-note">${t.editing} <strong>${escapeHtml(editing[kind].name)}</strong></p>` : ''}
     ${restored[kind] ? `<p class="restored-note">${t.restored(sendLabel)}</p>` : ''}
     ${top}
@@ -814,7 +821,8 @@ function wireForm(kind) {
       saveDraft(kind);
     })
   );
-  formEl.querySelector('#send-btn').addEventListener('click', () => send(kind));
+  formEl.querySelector('#send-btn')?.addEventListener('click', () => send(kind));
+  wireWizard(kind, formEl);
   formEl.querySelector('#join-btn')?.addEventListener('click', joinGroup);
   formEl.querySelector('#pic-add-btn')?.addEventListener('click', addPicture);
   formEl.querySelectorAll('[data-delete-pic]').forEach((btn) => btn.addEventListener('click', () => deletePicture(btn.dataset.deletePic)));
@@ -1001,12 +1009,7 @@ function renderVillagerExtras() {
   const head = (offset, title) =>
     `<div class="charter-head"><span class="charter-num">${ROMAN[base + offset] || ''}</span><div><h3>${title}</h3></div></div>`;
 
-  const chosen = form.villager.sprite;
-  const figures = Array.from({ length: FIGURE_COUNT }, (_, i) => i).map(
-    (frame) =>
-      `<button type="button" class="figure-btn ${chosen === frame ? 'active' : ''}" data-figure="${frame}" aria-pressed="${chosen === frame}" aria-label="${t.figureLabel} ${frame + 1}">${figurePortrait(frame)}</button>`
-  ).join('');
-  const figureSection = `<section class="charter-section figures">${head(0, t.figureTitle)}<p class="charter-lede">${t.figureHelp}</p><div class="figure-grid">${figures}</div></section>`;
+  const figureSection = `<section class="charter-section figures">${head(0, t.figureTitle)}<p class="charter-lede">${t.figureHelp}</p>${figureGrid()}</section>`;
 
   return figureSection + renderPortrait(editing.villager);
 }
@@ -1142,12 +1145,279 @@ async function send(kind) {
     const list = kind === 'village' ? data.mine.villages : data.mine.villagers;
     const saved = list.find((s) => s.id === id);
     if (saved) startEditing(kind, saved);
+    wizView[kind] = 'done';
+    justSent = true;
     renderPage();
     root.querySelector('#send-status').textContent = pending ? L().savedPending : lang === 'no' ? TEXT.no.sent : TEXT.en.sent;
   } catch (err) {
     btn.disabled = false;
     statusEl.textContent = errorText(err);
   }
+}
+
+// ---------- step by step ----------
+//
+// The forms are shown one small step at a time, with big buttons and a
+// picture of the villager at the end. "Show the whole form" gives the long
+// form with every question (talks, drawing, pictures) for those who want more.
+
+const PRONOUN_LABEL = {
+  en: { he: 'he (han)', she: 'she (hun)', it: 'it (den)' },
+  no: { he: 'han', she: 'hun', it: 'den' },
+};
+
+const WIZ = {
+  en: {
+    step: (n, total) => `Step ${n} of ${total}`,
+    next: 'Next →',
+    back: '← Back',
+    full: 'Show the whole form',
+    stepByStep: 'Step by step',
+    whereLive: 'Where does your villager live?',
+    whereLiveHelp: 'Tap your village.',
+    name: 'What is your villager called?',
+    looks: 'What does your villager look like?',
+    looksHelp: 'Tap a figure. This is how you walk around in the game.',
+    like: 'What is your villager like?',
+    love: 'What does your villager love, and fear?',
+    pet: 'Choose a pet',
+    say: 'Something your villager often says',
+    sayHelp: 'For example: "Never give up!" You can skip this.',
+    check: 'Is this right? Then send it to the teacher.',
+    doneNew: '🎉 Your villager is sent! The teacher looks at it, and then you can play as it.',
+    doneTitle: 'Your villager',
+    status: { pending: 'Waiting for the teacher', approved: 'In the game ✓' },
+    change: 'Change',
+    more: 'Write more (talks, drawing)',
+    villageSteps: 'Your village',
+    relations: 'Friends and enemies',
+    villageDone: '🎉 Your village is sent! The teacher looks at it.',
+    villageTitle: 'Your village',
+    noFigure: 'The game picks one for you.',
+  },
+  no: {
+    step: (n, total) => `Steg ${n} av ${total}`,
+    next: 'Neste →',
+    back: '← Tilbake',
+    full: 'Vis hele skjemaet',
+    stepByStep: 'Steg for steg',
+    whereLive: 'Hvor bor innbyggeren din?',
+    whereLiveHelp: 'Trykk på landsbyen din.',
+    name: 'Hva heter innbyggeren din?',
+    looks: 'Hvordan ser innbyggeren ut?',
+    looksHelp: 'Trykk på en figur. Det er den du går rundt som i spillet.',
+    like: 'Hvordan er innbyggeren din?',
+    love: 'Hva elsker innbyggeren, og hva er den redd for?',
+    pet: 'Velg et kjæledyr',
+    say: 'Noe innbyggeren ofte sier',
+    sayHelp: 'For eksempel: «Aldri gi opp!» Du kan hoppe over dette.',
+    check: 'Ser det riktig ut? Send det til læreren.',
+    doneNew: '🎉 Innbyggeren din er sendt! Læreren ser på den, og så kan du spille som den.',
+    doneTitle: 'Innbyggeren din',
+    status: { pending: 'Venter på læreren', approved: 'Med i spillet ✓' },
+    change: 'Endre',
+    more: 'Skriv mer (samtaler, tegning)',
+    villageSteps: 'Landsbyen deres',
+    relations: 'Venner og fiender',
+    villageDone: '🎉 Landsbyen er sendt! Læreren ser på den.',
+    villageTitle: 'Landsbyen deres',
+    noFigure: 'Spillet velger en for deg.',
+  },
+};
+
+const wizardOn = { village: true, villager: true };
+const wizStep = { village: 0, villager: 0 };
+const wizView = { village: 'steps', villager: 'steps' }; // 'steps' or 'done'
+let justSent = false;
+
+function figureGrid() {
+  const t = L();
+  const chosen = form.villager.sprite;
+  const figures = Array.from({ length: FIGURE_COUNT }, (_, i) => i)
+    .map(
+      (frame) =>
+        `<button type="button" class="figure-btn ${chosen === frame ? 'active' : ''}" data-figure="${frame}" aria-pressed="${chosen === frame}" aria-label="${t.figureLabel} ${frame + 1}">${figurePortrait(frame)}</button>`
+    )
+    .join('');
+  return `<div class="figure-grid">${figures}</div>`;
+}
+
+function fieldsOf(kind, keys) {
+  const all = allFields(form[kind].type);
+  return keys.map((k) => all.find((f) => f.key === k)).filter(Boolean).map((field) => renderField(field, form[kind].charter[field.key])).join('');
+}
+
+function renderVillagePick() {
+  const t = L();
+  if (!data.villages.length) return `<p class="error">${t.noVillages}</p>`;
+  return `<div class="village-pick">${data.villages
+    .map(
+      (v) => `<button type="button" class="village-card ${v.id === form.villager.tribe_id ? 'active' : ''}" data-pick-village="${escapeHtml(v.id)}" aria-pressed="${v.id === form.villager.tribe_id}">
+        <span class="village-card-icon">${v.charter_type === 'shadow' ? '🌑' : '🏘️'}</span>
+        <strong>${escapeHtml(v.name)}</strong>
+        ${v.status === 'pending' ? `<small>${t.waiting.replace(/[()]/g, '').trim()}</small>` : ''}
+      </button>`
+    )
+    .join('')}</div>`;
+}
+
+const optionOf = (list, v) => ((villagerOptions && villagerOptions[list]) || []).find((o) => o.v === v);
+function wordsOf(list, value) {
+  return String(value || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((v) => {
+      const o = optionOf(list, v);
+      const word = lang === 'no' && o && o.no ? o.no : v;
+      return `<span class="chip on small">${o && o.emoji ? `${o.emoji} ` : ''}${escapeHtml(word)}</span>`;
+    })
+    .join(' ');
+}
+
+// The villager as a card: figure, name, village, words and pet.
+function villagerCard() {
+  const w = WIZ[lang];
+  const f = form.villager;
+  const c = f.charter;
+  const village = data.villages.find((v) => v.id === f.tribe_id);
+  const figure = Number.isInteger(f.sprite) ? figurePortrait(f.sprite) : '<span class="card-nofig">❔</span>';
+  const pet = c.pet && c.pet !== 'none' ? wordsOf('pets', c.pet) : '';
+  return `<div class="villager-card">
+    <div class="villager-card-fig">${figure}</div>
+    <div class="villager-card-text">
+      <h4>${escapeHtml(c.name || '…')}</h4>
+      <p class="muted">${[c.role, c.age].filter(Boolean).map(escapeHtml).join(' · ')}${village ? ` · 🏘️ ${escapeHtml(village.name)}` : ''}</p>
+      ${Number.isInteger(f.sprite) ? '' : `<p class="muted">${w.noFigure}</p>`}
+      <p>${wordsOf('traits', c.traits)}</p>
+      ${c.likes ? `<p>❤️ ${wordsOf('likes', c.likes)}</p>` : ''}
+      ${c.fear ? `<p>😨 ${wordsOf('fears', c.fear)}</p>` : ''}
+      ${pet ? `<p>${pet}</p>` : ''}
+      ${c.catchphrase ? `<p class="card-quote">«${escapeHtml(c.catchphrase)}»</p>` : ''}
+    </div>
+  </div>`;
+}
+
+function wizardSteps(kind) {
+  const w = WIZ[lang];
+  const t = L();
+  if (kind === 'villager') {
+    return [
+      { title: w.whereLive, help: w.whereLiveHelp, html: renderVillagePick, check: () => (form.villager.tribe_id ? '' : t.needVillage) },
+      { title: w.name, html: () => fieldsOf('villager', ['name', 'pronoun', 'age', 'role']), check: () => ((form.villager.charter.name || '').trim() ? '' : t.needName) },
+      { title: w.looks, help: w.looksHelp, html: figureGrid },
+      { title: w.like, html: () => fieldsOf('villager', ['traits']) },
+      { title: w.love, html: () => fieldsOf('villager', ['likes', 'fear']) },
+      { title: w.pet, html: () => fieldsOf('villager', ['pet']) },
+      { title: w.say, help: w.sayHelp, html: () => `${fieldsOf('villager', ['catchphrase'])}<p class="wizard-help">${w.check}</p>${villagerCard()}` },
+    ];
+  }
+  const no = lang === 'no';
+  const sections = CHARTERS[form.village.type].sections;
+  return [
+    ...sections.map((s, i) => ({
+      title: no ? s.titleNo : s.title,
+      html: () => renderSection('village', s),
+      check: i === 0 ? () => ((form.village.charter.name || '').trim() ? '' : t.needName) : null,
+    })),
+    { title: w.relations, html: () => renderRelations() + renderPictures() },
+  ];
+}
+
+function renderWizard(kind, top, sendLabel) {
+  const w = WIZ[lang];
+  const el = root.querySelector('#contribute-form');
+  const sub = editing[kind];
+
+  if (wizView[kind] === 'done' && sub) {
+    const live = (kind === 'village' ? data.mine.villages : data.mine.villagers).find((x) => x.id === sub.id) || sub;
+    const status = w.status[live.status] || '';
+    const card =
+      kind === 'villager'
+        ? villagerCard()
+        : `<div class="villager-card"><div class="villager-card-fig"><span class="card-nofig">🏘️</span></div><div class="villager-card-text"><h4>${escapeHtml(form.village.charter.name || '')}</h4>${
+            live.join_code ? `<p>${L().groupCode}: <strong class="group-code">${escapeHtml(live.join_code)}</strong></p><p class="muted">${L().groupCodeHelp}</p>` : ''
+          }</div></div>`;
+    el.innerHTML = `
+      <div class="wizard">
+        ${justSent ? `<p class="wizard-done">${kind === 'villager' ? w.doneNew : w.villageDone}</p>` : ''}
+        <h3 class="wizard-title">${kind === 'villager' ? w.doneTitle : w.villageTitle} <span class="status-badge status-${escapeHtml(live.status)}">${escapeHtml(status)}</span></h3>
+        ${card}
+        <div class="wizard-nav">
+          ${(kind === 'villager' && ['pending', 'approved'].includes(live.status)) || (kind === 'village' && live.status === 'pending' && data.open) ? `<button type="button" class="choice-btn" data-wiz="change">✏️ ${w.change}</button>` : ''}
+          ${kind === 'villager' ? `<button type="button" class="small-btn" data-wiz="full">${w.more}</button>` : ''}
+        </div>
+        ${kind === 'villager' ? renderPortrait(sub) : renderPictures(sub)}
+        <span id="send-status" class="muted" role="status"></span>
+      </div>`;
+    justSent = false;
+    wireForm(kind);
+    return;
+  }
+
+  const steps = wizardSteps(kind);
+  const n = Math.max(0, Math.min(wizStep[kind], steps.length - 1));
+  wizStep[kind] = n;
+  const step = steps[n];
+  const last = n === steps.length - 1;
+  const dots = steps.map((_, i) => `<span class="wizard-dot ${i < n ? 'done' : ''} ${i === n ? 'now' : ''}"></span>`).join('');
+  el.innerHTML = `
+    <div class="wizard">
+      ${restored[kind] && n === 0 ? `<p class="restored-note">${L().restored(sendLabel)}</p>` : ''}
+      ${n === 0 && kind === 'village' ? top : ''}
+      <div class="wizard-progress"><span>${w.step(n + 1, steps.length)}</span><span class="wizard-dots">${dots}</span></div>
+      <h3 class="wizard-title">${escapeHtml(step.title)}</h3>
+      ${step.help ? `<p class="wizard-help">${escapeHtml(step.help)}</p>` : ''}
+      <div class="wizard-body">${step.html()}</div>
+      <div class="wizard-nav">
+        ${n > 0 ? `<button type="button" class="small-btn wizard-back" data-wiz="back">${w.back}</button>` : ''}
+        ${last ? `<button type="button" class="choice-btn" id="send-btn" ${data.open ? '' : 'disabled'}>${sendLabel}</button>` : `<button type="button" class="choice-btn" data-wiz="next">${w.next}</button>`}
+        <span id="send-status" class="muted" role="status"></span>
+      </div>
+      <p class="wizard-foot"><span id="draft-status" class="draft-status" role="status"></span> <button type="button" class="link-btn" data-wiz="full">${w.full}</button></p>
+    </div>`;
+  wireForm(kind);
+  showDraftState();
+}
+
+function wireWizard(kind, formEl) {
+  const steps = () => wizardSteps(kind);
+  const go = (n) => {
+    wizStep[kind] = n;
+    renderPage();
+    root.querySelector('.wizard')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  formEl.querySelectorAll('[data-wiz]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const what = btn.dataset.wiz;
+      if (what === 'next') {
+        const problem = steps()[wizStep[kind]].check?.() || '';
+        if (problem) {
+          formEl.querySelector('#send-status').textContent = problem;
+          return;
+        }
+        go(wizStep[kind] + 1);
+      } else if (what === 'back') go(wizStep[kind] - 1);
+      else if (what === 'change') {
+        wizView[kind] = 'steps';
+        go(kind === 'villager' ? 1 : 0);
+      } else if (what === 'full') {
+        wizardOn[kind] = false;
+        renderPage();
+      } else if (what === 'steps') {
+        wizardOn[kind] = true;
+        wizView[kind] = 'steps';
+        go(0);
+      }
+    })
+  );
+  formEl.querySelectorAll('[data-pick-village]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      form.villager.tribe_id = btn.dataset.pickVillage;
+      saveDraft('villager');
+      go(wizStep.villager + 1);
+    })
+  );
 }
 
 function renderPage() {
@@ -1243,6 +1513,11 @@ export async function renderContribute(container) {
 
   installListeners();
   syncState = { name: 'idle', at: null, message: '' };
+  // A student who is not in a village group yet (for example a class moving
+  // into a village the teacher made) starts on their own villager.
+  if (!ownVillageOf() && data.villages.length) tab = 'villager';
   pickInitialForms();
+  wizView.village = editing.village ? 'done' : 'steps';
+  wizView.villager = editing.villager ? 'done' : 'steps';
   renderPage();
 }
